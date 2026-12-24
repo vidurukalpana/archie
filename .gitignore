@@ -1,0 +1,18 @@
+# Local planning notes (kept out of the repo)
+/dev
+CLAUDE.md
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Secrets
+.env
+
+# macOS
+.DS_Store
+
+# Exported results (keep the folder only)
+outputs/*
+!outputs/.gitkeep
