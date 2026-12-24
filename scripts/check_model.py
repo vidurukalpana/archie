@@ -1,6 +1,6 @@
 """Checks the Analyse prompts against guide section 5.5.
 
-Run: python -m scripts.check_model [--model llama3.2:3b]
+Run: python -m scripts.check_model [--model llama3.2:3b] [--label v2]
 """
 
 import argparse
@@ -90,6 +90,7 @@ def to_markdown(model: str, results: list[dict], valid: int, correct: int) -> st
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", help="model to check instead of the one in config.yaml")
+    parser.add_argument("--label", help="added to the results file name, e.g. v2")
     args = parser.parse_args()
 
     try:
@@ -116,7 +117,8 @@ def main() -> int:
     print(f"\nValid JSON: {valid}/{len(results)} (limit {VALID_LIMIT})")
     print(f"Main signal and a top attribute: {correct}/{len(results)} (limit {CORRECT_LIMIT})")
 
-    path = EVIDENCE_DIR / f"model_check_{config.model.replace(':', '_')}.md"
+    name = config.model.replace(":", "_") + (f"_{args.label}" if args.label else "")
+    path = EVIDENCE_DIR / f"model_check_{name}.md"
     path.write_text(to_markdown(config.model, results, valid, correct), encoding="utf-8")
     print(f"Saved: {path}")
     return 0

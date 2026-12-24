@@ -16,14 +16,14 @@ ATTRIBUTE_MEANINGS = {
 }
 
 SIGNAL_MEANINGS = {
-    "request_response": "users send requests and wait for replies",
-    "event_stream": "a continuous flow of events or sensor data",
-    "scheduled_batch": "work runs in scheduled batches",
-    "small_team": "one small development team",
-    "independent_teams": "several teams release separately",
-    "many_legacy_systems": "must connect many existing systems",
-    "third_party_plugins": "others can add extensions",
-    "central_control": "one organisation must control the data",
+    "request_response": "users click or send requests and wait on screen for the answer",
+    "event_stream": "data arrives non-stop, such as sensor readings every few seconds",
+    "scheduled_batch": "work runs at fixed times, such as nightly or monthly, while nobody waits",
+    "small_team": "the text says the development or IT team is small",
+    "independent_teams": "the text says several separate teams build and release their own parts",
+    "many_legacy_systems": "the text says it must connect to many existing systems",
+    "third_party_plugins": "the text says outside developers can add their own extensions",
+    "central_control": "the text says one organisation must own or control the data",
 }
 
 # Shared example; deliberately not one of the test cases
@@ -64,6 +64,8 @@ def attribute_prompts(requirements: str) -> tuple[str, str]:
     system = f"""You read software requirements and rate how important each quality attribute is.
 Give every attribute a whole number from 0 to 5:
 0 = not needed, 1 = minor, 3 = important, 5 = critical.
+Give 5 to at most two attributes: the ones the requirements stress most.
+Give 0 to attributes the requirements do not mention.
 
 Attributes:
 {_meaning_list({name: ATTRIBUTE_MEANINGS[name] for name in ATTRIBUTES})}
@@ -86,6 +88,7 @@ Rate each attribute from 0 to 5."""
 def signal_prompts(requirements: str) -> tuple[str, str]:
     system = f"""You read software requirements and decide whether each statement is true or false.
 Answer true only if the requirements clearly say or imply it.
+If the requirements do not mention it, answer false.
 
 Statements:
 {_meaning_list({name: SIGNAL_MEANINGS[name] for name in SIGNALS})}
