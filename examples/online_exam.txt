@@ -1,0 +1,7 @@
+Our university wants a website where students sit online exams. About 5,000 students may take an exam at the same time, especially during the final exam weeks, and the number of students grows every year.
+
+Students log in, open their exam, answer the questions and submit. They expect each page to load quickly and each answer to be saved as soon as they click. If the system stops working during an exam, students lose marks and we must run the exam again, so it must keep running and no answer may ever be lost.
+
+Exam papers must stay hidden until the exam starts, and nobody may see or change another student's answers. All exam data must be stored and controlled by the university only.
+
+We have one small development team of four people, so the system should be easy for them to build, understand and maintain.
