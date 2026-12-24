@@ -1,7 +1,4 @@
-"""Send one short question to the model and print its checked reply.
-
-Run from the repo's main folder:  python -m scripts.try_llm
-"""
+"""Sends one question to the configured model. Run: python -m scripts.try_llm"""
 
 import sys
 
@@ -12,8 +9,6 @@ from archie.llm import LLMError
 
 
 class Answer(BaseModel):
-    """The shape of the reply we ask for."""
-
     question: str
     answer: str
 

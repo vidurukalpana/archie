@@ -1,4 +1,4 @@
-"""The LLM provider for a local Ollama server."""
+"""LLM provider for a local Ollama server."""
 
 import ollama
 from pydantic import ValidationError
@@ -7,8 +7,6 @@ from archie.llm.base import LLMError, LLMProvider, ReplyModel
 
 
 class OllamaProvider(LLMProvider):
-    """Sends prompts to Ollama and checks each reply with Pydantic."""
-
     def __init__(self, model: str, temperature: float, num_ctx: int, keep_alive: str):
         self.model = model
         self.temperature = temperature
@@ -28,14 +26,13 @@ class OllamaProvider(LLMProvider):
             {"role": "user", "content": user_prompt},
         ]
 
-        # First try.
         reply_text = self._chat(messages, reply_model)
         try:
             return reply_model.model_validate_json(reply_text)
         except ValidationError as error:
             first_error = error
 
-        # One retry: show the model its reply and what was wrong with it.
+        # Retry once, showing the model its reply and the validation errors
         self.last_retry_count = 1
         messages.append({"role": "assistant", "content": reply_text})
         messages.append(
@@ -56,12 +53,11 @@ class OllamaProvider(LLMProvider):
             ) from None
 
     def _chat(self, messages: list[dict], reply_model: type[ReplyModel]) -> str:
-        """Make one call to Ollama and return the reply text."""
         try:
             response = self.client.chat(
                 model=self.model,
                 messages=messages,
-                # The JSON schema makes Ollama reply in the shape of reply_model.
+                # JSON schema forces the reply into the shape of reply_model
                 format=reply_model.model_json_schema(),
                 options={"temperature": self.temperature, "num_ctx": self.num_ctx},
                 keep_alive=self.keep_alive,
@@ -82,7 +78,7 @@ class OllamaProvider(LLMProvider):
 
 
 def describe_errors(error: ValidationError) -> str:
-    """Turn a Pydantic error into one short line, e.g. 'security: must be <= 5'."""
+    """Pydantic errors as one line, e.g. 'security: Input should be less than or equal to 5'."""
     parts = []
     for item in error.errors():
         place = ".".join(str(part) for part in item["loc"]) or "reply"
