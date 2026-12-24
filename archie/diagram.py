@@ -41,7 +41,13 @@ def to_graphviz(design: Design) -> str:
         return '"' + _one_line(text).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
     nodes, edges = _clean(design)
-    lines = ["digraph design {", "  rankdir=LR;", '  node [shape=box, style=rounded];']
+    lines = [
+        "digraph design {",
+        "  rankdir=LR;",
+        '  node [shape=box, style="rounded,filled", fillcolor="#EEF3FC", color="#1F4FD8", '
+        'fontname="Helvetica"];',
+        '  edge [color="#1F4FD8", fontname="Helvetica", fontsize=10];',
+    ]
     for node_id, label in nodes.values():
         lines.append(f"  {node_id} [label={quote(label)}];")
     for source, target, label in edges:
