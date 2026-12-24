@@ -1,0 +1,227 @@
+# Architectural tactics, grouped by the quality attribute they improve.
+
+tactics:
+  # Performance
+  - id: caching
+    name: Caching
+    attribute: performance
+    description: Keep copies of often-used data close to where it is needed, so it does not have to be fetched or calculated again.
+    cost: Data in the cache may be out of date.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (performance tactics)
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside
+
+  - id: introduce_concurrency
+    name: Introduce concurrency
+    attribute: performance
+    description: Handle several requests or tasks at the same time instead of one after another.
+    cost: Shared data needs locking, which adds complexity and new bugs.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (performance tactics)
+
+  - id: reduce_overhead
+    name: Reduce overhead
+    attribute: performance
+    description: Remove unneeded steps, layers or calls between parts on the critical path of a request.
+    cost: Fewer layers can make the code harder to change.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (performance tactics)
+
+  # Scalability
+  - id: horizontal_scaling
+    name: Horizontal scaling
+    attribute: scalability
+    description: Add more copies of a part on more machines when the load grows, instead of buying a bigger machine.
+    cost: Parts must not keep user state locally, which changes the design.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/guide/design-principles/scale-out
+
+  - id: load_balancing
+    name: Load balancing
+    attribute: scalability
+    description: Spread incoming requests across several copies of a part so that no single copy is overloaded.
+    cost: The load balancer is an extra part to run and can fail itself.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/load-balancing-overview
+
+  - id: sharding
+    name: Sharding
+    attribute: scalability
+    description: Split data across several databases, for example by customer or region, so each holds only part of it.
+    cost: Queries across shards are slow and hard to write.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/sharding
+
+  - id: queue_based_load_leveling
+    name: Queue-based load leveling
+    attribute: scalability
+    description: Put work in a queue so that bursts of requests are handled at a steady rate.
+    cost: Work is no longer done straight away, so users may wait longer.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/queue-based-load-leveling
+
+  # Availability
+  - id: redundancy
+    name: Redundancy
+    attribute: availability
+    description: Run spare copies of important parts so another copy takes over when one fails.
+    cost: More hardware and running costs, and copies must be kept in step.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (availability tactics)
+
+  - id: heartbeat
+    name: Heartbeat
+    attribute: availability
+    description: Parts send regular signals, so a monitor can notice quickly when a part has stopped.
+    cost: Extra network traffic, and false alarms if signals are delayed.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (availability tactics)
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/health-endpoint-monitoring
+
+  - id: retry
+    name: Retry
+    attribute: availability
+    description: Try a failed call again after a short wait, because many failures are brief.
+    cost: Retries add load and delay, and repeated actions must be safe to run twice.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/retry
+
+  - id: circuit_breaker
+    name: Circuit breaker
+    attribute: availability
+    description: Stop calling a part that keeps failing for a while, so the failure does not spread to the rest of the system.
+    cost: Some requests are refused even after the part has recovered.
+    sources:
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+
+  # Security
+  - id: authenticate_actors
+    name: Authenticate actors
+    attribute: security
+    description: Check who a user or system is before giving access, for example with passwords or single sign-on.
+    cost: Extra login steps for users and extra parts to manage.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (security tactics)
+
+  - id: authorize_actors
+    name: Authorize actors
+    attribute: security
+    description: Allow each user only the actions and data their role needs.
+    cost: Roles and permissions must be designed and kept up to date.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (security tactics)
+
+  - id: encrypt_data
+    name: Encrypt data
+    attribute: security
+    description: Encrypt sensitive data when it is stored and when it is sent over the network.
+    cost: Slightly slower, and encryption keys must be managed safely.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (security tactics)
+
+  - id: audit_trail
+    name: Audit trail
+    attribute: security
+    description: Record who did what and when, so changes can be checked and misuse can be traced.
+    cost: Logs need storage and must themselves be protected.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (security tactics)
+
+  # Modifiability
+  - id: encapsulate
+    name: Encapsulate
+    attribute: modifiability
+    description: Hide the inside of a module behind a clear interface, so changes inside do not affect other modules.
+    cost: Designing good interfaces takes extra time at the start.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (modifiability tactics)
+
+  - id: use_intermediary
+    name: Use an intermediary
+    attribute: modifiability
+    description: Put a part such as a broker or adapter between two parts, so either can change without affecting the other.
+    cost: An extra part adds delay and something more to maintain.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (modifiability tactics)
+
+  - id: defer_binding
+    name: Defer binding
+    attribute: modifiability
+    description: Choose values and behaviour through configuration or plug-ins at start-up or run time, instead of in the code.
+    cost: More ways for the system to be set up wrongly, and harder to test every setting.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (modifiability tactics)
+
+  # Testability
+  - id: abstract_data_sources
+    name: Abstract data sources
+    attribute: testability
+    description: Access databases and outside systems through interfaces, so tests can replace them with test data.
+    cost: Extra interfaces to write and keep in step with the real systems.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (testability tactics)
+
+  - id: sandbox
+    name: Sandbox
+    attribute: testability
+    description: Run tests in a separate copy of the system, so they cannot harm real data.
+    cost: A second environment must be set up and kept close to the real one.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (testability tactics)
+
+  - id: executable_assertions
+    name: Executable assertions
+    attribute: testability
+    description: Add checks in the code that stop with a clear error when a value is wrong.
+    cost: Slightly slower, and too many checks clutter the code.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (testability tactics)
+
+  # Interoperability
+  - id: tailor_interface
+    name: Tailor interface
+    attribute: interoperability
+    description: Add an adapter that translates between the data and calls of two systems, without changing either.
+    cost: Every adapter must be updated when either system changes.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (interoperability tactics)
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/anti-corruption-layer
+
+  - id: orchestrate
+    name: Orchestrate
+    attribute: interoperability
+    description: Use one central part to call several systems in the right order to complete a task.
+    cost: The central part can become a bottleneck and a single point of failure.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (interoperability tactics)
+
+  - id: discover_service
+    name: Discover service
+    attribute: interoperability
+    description: Find the services to call through a directory or registry, instead of fixed addresses.
+    cost: The registry is an extra part that must always be available.
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (interoperability tactics)
+
+  # Simplicity
+  - id: single_deployable_unit
+    name: Single deployable unit
+    attribute: simplicity
+    description: Build and deploy the system as one application until there is a clear need to split it.
+    cost: The whole system must be scaled and released together.
+    sources:
+      - https://martinfowler.com/bliki/MonolithFirst.html
+
+  - id: use_managed_services
+    name: Use managed services
+    attribute: simplicity
+    description: Use ready-made hosted services, such as a managed database, instead of building and running your own.
+    cost: Less control and dependence on the service provider.
+    sources: []
+
+  - id: standard_framework
+    name: Use a standard framework
+    attribute: simplicity
+    description: Build on a well-known framework, so common features and structure come ready-made.
+    cost: The design must follow the framework's way of working.
+    sources: []
