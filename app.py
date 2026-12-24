@@ -8,8 +8,10 @@ import streamlit as st
 from archie.config import ConfigError, get_provider, load_config
 from archie.knowledge import load_knowledge
 from archie.llm import LLMError
-from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, SignalAnalysis
-from archie.pipeline import analyse, recommend
+from archie.diagram import to_graphviz
+from archie.knowledge import KnowledgeBase
+from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, Design, SignalAnalysis
+from archie.pipeline import Recommendation, analyse, recommend
 from archie.prompts import ATTRIBUTE_MEANINGS
 from archie.scoring import CLOSE_CALL_LIMIT, Ranking, ScoringError
 
@@ -20,6 +22,7 @@ EXAMPLES = {
     "Monthly payroll": "payroll.txt",
 }
 NO_EXAMPLE = "Write my own"
+NOT_AVAILABLE = "Not available: the model did not give a valid reply. Click **Recommend** to try again."
 BLUE = "#1F4FD8"
 LIGHT_BLUE = "#A9C1F5"
 
@@ -106,8 +109,61 @@ def show_review(knowledge) -> None:
             st.checkbox(signal.meaning, key=f"signal_{signal.id}")
 
 
+def show_recommendation(recommendation: Recommendation, knowledge: KnowledgeBase) -> None:
+    ranking = recommendation.ranking
+    winner = ranking.styles[0]
+    style = next(s for s in knowledge.styles if s.id == winner.style_id)
+
+    st.subheader("3. Recommended architecture")
+    st.markdown(f"## :blue[{winner.name}]")
+    st.caption(f"Score {winner.score:.2f}")
+    st.write(style.summary)
+    st.markdown(
+        "**Chosen for:** "
+        + " ".join(f":blue-badge[{name.capitalize()}]" for name in recommendation.top_attributes)
+    )
+
+    justification = recommendation.justification
+    if justification:
+        reasons, trade_offs, risks = st.tabs(["Reasons", "Trade-offs", "Risks"])
+        for tab, points in [
+            (reasons, justification.reasons),
+            (trade_offs, justification.trade_offs),
+            (risks, justification.risks),
+        ]:
+            tab.markdown("\n".join(f"- {point}" for point in points))
+    else:
+        st.warning(NOT_AVAILABLE, icon=":material/info:")
+
+    st.markdown("#### Why not the others?")
+    columns = st.columns(2, gap="medium")
+    for column, runner_up, explanation in zip(
+        columns, ranking.styles[1:3], recommendation.runner_ups
+    ):
+        with column.container(border=True):
+            st.markdown(f"**{runner_up.name}**")
+            st.caption(f"Score {runner_up.score:.2f}")
+            if explanation:
+                st.write(explanation.why_not_chosen)
+            else:
+                st.warning(NOT_AVAILABLE, icon=":material/info:")
+
+
+def show_design(design: Design | None) -> None:
+    st.subheader("4. Component diagram")
+    if not design:
+        st.warning(NOT_AVAILABLE, icon=":material/info:")
+        return
+    st.graphviz_chart(to_graphviz(design), width="stretch")
+    st.dataframe(
+        [{"Component": c.name, "Responsibility": c.responsibility} for c in design.components],
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def show_ranking(ranking: Ranking) -> None:
-    st.subheader("3. Ranking of all styles")
+    st.subheader("5. How the styles were ranked")
     winner = ranking.styles[0]
     if ranking.close_call:
         runner_up = ranking.styles[1]
@@ -198,8 +254,10 @@ if "recommendation" in st.session_state:
             icon=":material/update:",
         )
     recommendation = st.session_state.recommendation
-    winner = recommendation.ranking.styles[0]
-    st.success(f"Recommended architecture: **{winner.name}**", icon=":material/check_circle:")
+    with st.container(border=True):
+        show_recommendation(recommendation, knowledge)
+    with st.container(border=True):
+        show_design(recommendation.design)
     with st.container(border=True):
         show_ranking(recommendation.ranking)
 
