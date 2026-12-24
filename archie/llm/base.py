@@ -15,6 +15,13 @@ from pydantic import BaseModel
 ReplyModel = TypeVar("ReplyModel", bound=BaseModel)
 
 
+class LLMError(Exception):
+    """Raised when the model cannot be reached or gives no valid reply.
+
+    The message is written for the user, so the app can show it as it is.
+    """
+
+
 class LLMProvider(ABC):
     """Asks a language model a question and returns checked, structured data."""
 

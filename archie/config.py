@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from archie.llm.base import LLMProvider
+from archie.llm import LLMProvider, OllamaProvider
 
 # config.yaml sits in the repo's main folder, one level above this package.
 CONFIG_PATH = Path(__file__).parent.parent / "config.yaml"
@@ -47,8 +47,14 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
 
 def get_provider(config: Config) -> LLMProvider:
     """Return the provider named in the config."""
-    # The Ollama provider is added in the next step.
+    if config.provider == "ollama":
+        return OllamaProvider(
+            model=config.model,
+            temperature=config.temperature,
+            num_ctx=config.ollama.num_ctx,
+            keep_alive=config.ollama.keep_alive,
+        )
     raise ConfigError(
         f"Unknown LLM provider '{config.provider}' in config.yaml. "
-        "No providers are available yet."
+        "Available providers: ollama."
     )

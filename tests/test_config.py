@@ -3,6 +3,7 @@
 import pytest
 
 from archie.config import Config, ConfigError, get_provider, load_config
+from archie.llm import OllamaProvider
 
 
 def test_real_config_file_loads():
@@ -12,6 +13,12 @@ def test_real_config_file_loads():
     assert config.temperature == 0.2
     assert config.ollama.num_ctx == 4096
     assert config.ollama.keep_alive == "5m"
+
+
+def test_real_config_gives_ollama_provider():
+    provider = get_provider(load_config())
+    assert isinstance(provider, OllamaProvider)
+    assert provider.model == "llama3.2:1b"
 
 
 def test_unknown_provider_gives_clear_error():
