@@ -33,16 +33,7 @@ EXAMPLE_REQUIREMENTS = (
     "One developer will build and maintain it, so it must stay simple."
 )
 
-EXAMPLE_WEIGHTS = {
-    "performance": 3,
-    "scalability": 1,
-    "availability": 2,
-    "security": 4,
-    "modifiability": 1,
-    "testability": 0,
-    "interoperability": 0,
-    "simplicity": 5,
-}
+EXAMPLE_TOP_ATTRIBUTES = {"first": "simplicity", "second": "security", "third": "performance"}
 
 EXAMPLE_SIGNALS = {
     "request_response": True,
@@ -61,27 +52,24 @@ def _meaning_list(meanings: dict[str, str]) -> str:
 
 
 def attribute_prompts(requirements: str) -> tuple[str, str]:
-    system = f"""You read software requirements and rate how important each quality attribute is.
-Give every attribute a whole number from 0 to 5:
-0 = not needed, 1 = minor, 3 = important, 5 = critical.
-Give 5 to at most two attributes: the ones the requirements stress most.
-Give 0 to attributes the requirements do not mention.
+    system = f"""You read software requirements and choose the three most important quality attributes.
+"first" is the most important, then "second", then "third". Choose three different attributes.
 
 Attributes:
 {_meaning_list({name: ATTRIBUTE_MEANINGS[name] for name in ATTRIBUTES})}
 
-Reply only with JSON that has exactly these keys.
+Reply only with JSON with the keys "first", "second" and "third".
 
 Example requirements:
 {EXAMPLE_REQUIREMENTS}
 
 Example reply:
-{json.dumps(EXAMPLE_WEIGHTS)}"""
+{json.dumps(EXAMPLE_TOP_ATTRIBUTES)}"""
 
     user = f"""Requirements:
 {requirements}
 
-Rate each attribute from 0 to 5."""
+Choose the three most important attributes."""
     return system, user
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from archie.config import ConfigError, get_provider, load_config
 from archie.llm import LLMError, LLMProvider
-from archie.models import AttributeAnalysis, SignalAnalysis
+from archie.models import SignalAnalysis, TopAttributes
 from archie.prompts import attribute_prompts, signal_prompts
 
 RUNS_PER_CASE = 5
@@ -33,7 +33,8 @@ def run_once(provider: LLMProvider, requirements: str) -> dict:
     result = {"valid": False, "retries": 0, "weights": {}, "signals": {}, "error": ""}
     start = time.perf_counter()
     try:
-        weights = provider.generate(*attribute_prompts(requirements), AttributeAnalysis)
+        top = provider.generate(*attribute_prompts(requirements), TopAttributes)
+        weights = top.to_weights()
         result["retries"] += provider.last_retry_count
         signals = provider.generate(*signal_prompts(requirements), SignalAnalysis)
         result["retries"] += provider.last_retry_count
