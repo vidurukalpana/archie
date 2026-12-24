@@ -1,5 +1,6 @@
 """Archie: Streamlit user interface. All logic lives in the archie/ package."""
 
+from datetime import datetime
 from pathlib import Path
 
 import altair as alt
@@ -7,9 +8,10 @@ import streamlit as st
 
 from archie.config import ConfigError, get_provider, load_config
 from archie.knowledge import load_knowledge
-from archie.llm import LLMError
+from archie.llm import LLMError, ModelNotInstalledError, NotRunningError
 from archie.diagram import to_graphviz
-from archie.knowledge import KnowledgeBase
+from archie.export import to_markdown
+from archie.knowledge import KnowledgeBase, KnowledgeError
 from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, Design, SignalAnalysis
 from archie.pipeline import Recommendation, analyse, recommend
 from archie.prompts import ATTRIBUTE_MEANINGS
@@ -45,6 +47,27 @@ def load_example() -> None:
         st.session_state.pop(key, None)
 
 
+def show_llm_error(error: LLMError) -> None:
+    if isinstance(error, NotRunningError):
+        st.error(
+            "**Ollama is not running.** Start the Ollama app (or run `ollama serve` "
+            "in a terminal), then click **Analyse** again.",
+            icon=":material/power_off:",
+        )
+    elif isinstance(error, ModelNotInstalledError):
+        st.error(
+            f"**The model `{error.model}` is not installed.** "
+            "Run this command in a terminal, then click **Analyse** again:",
+            icon=":material/download:",
+        )
+        st.code(f"ollama pull {error.model}", language="bash")
+    else:
+        st.error(
+            f"**The model could not give a usable answer.** Please try again.\n\nDetails: {error}",
+            icon=":material/error:",
+        )
+
+
 def run_analysis(provider) -> None:
     text = st.session_state.requirements.strip()
     if not text:
@@ -54,7 +77,7 @@ def run_analysis(provider) -> None:
         try:
             analysis = analyse(text, provider)
         except LLMError as error:
-            st.error(str(error))
+            show_llm_error(error)
             return
     st.session_state.analysis = analysis
     # Fill the sliders and checkboxes with the model's answer
@@ -76,8 +99,12 @@ def run_recommendation(provider, knowledge) -> None:
     with st.spinner("Ranking styles and writing the explanation... this takes about 10 seconds."):
         try:
             st.session_state.recommendation = recommend(text, weights, signals, provider, knowledge)
-        except ScoringError as error:
-            st.warning(str(error))
+        except ScoringError:
+            st.warning(
+                "All sliders are at 0. Move at least one quality above 0, "
+                "then click **Recommend** again.",
+                icon=":material/tune:",
+            )
             return
     st.session_state.recommended_with = (text, weights, signals)
 
@@ -209,6 +236,23 @@ def show_ranking(ranking: Ranking) -> None:
         st.dataframe(rows, hide_index=True, width="stretch")
 
 
+def show_download(recommendation: Recommendation, model: str) -> None:
+    st.subheader("6. Save the result")
+    text, weights, signals = st.session_state.recommended_with
+    report = to_markdown(
+        text, weights, signals, recommendation, model, st.session_state.analysis.seconds
+    )
+    st.download_button(
+        "Download report (Markdown)",
+        data=report,
+        file_name=f"archie_report_{datetime.now():%Y%m%d-%H%M}.md",
+        mime="text/markdown",
+        type="primary",
+        icon=":material/download:",
+    )
+    st.caption("The report contains everything above, with the diagram in Mermaid format.")
+
+
 st.title(":blue[Archie]")
 st.markdown("##### Your software architecture assistant")
 st.write(
@@ -218,8 +262,8 @@ st.write(
 
 try:
     config, provider, knowledge = get_services()
-except ConfigError as error:
-    st.error(str(error))
+except (ConfigError, KnowledgeError) as error:
+    st.error(f"**Archie could not start.** {error}", icon=":material/error:")
     st.stop()
 
 with st.container(border=True):
@@ -254,11 +298,21 @@ if "recommendation" in st.session_state:
             icon=":material/update:",
         )
     recommendation = st.session_state.recommendation
+    if recommendation.errors:
+        st.warning(
+            "Some parts could not be created, so they show **Not available**. "
+            "Check that Ollama is running, then click **Recommend** to try again.",
+            icon=":material/warning:",
+        )
+        with st.expander("Details"):
+            st.markdown("\n".join(f"- {error}" for error in recommendation.errors))
     with st.container(border=True):
         show_recommendation(recommendation, knowledge)
     with st.container(border=True):
         show_design(recommendation.design)
     with st.container(border=True):
         show_ranking(recommendation.ranking)
+    with st.container(border=True):
+        show_download(recommendation, config.model)
 
 st.caption(f"Runs locally with {config.model} through Ollama.")

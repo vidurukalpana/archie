@@ -4,7 +4,13 @@ import httpx
 import ollama
 from pydantic import ValidationError
 
-from archie.llm.base import LLMError, LLMProvider, ReplyModel
+from archie.llm.base import (
+    LLMError,
+    LLMProvider,
+    ModelNotInstalledError,
+    NotRunningError,
+    ReplyModel,
+)
 
 
 class OllamaProvider(LLMProvider):
@@ -84,15 +90,16 @@ class OllamaProvider(LLMProvider):
                 "Please try again."
             ) from None
         except ConnectionError:
-            raise LLMError(
+            raise NotRunningError(
                 "Ollama is not running. Start the Ollama app "
                 "(or run 'ollama serve' in a terminal) and try again."
             ) from None
         except ollama.ResponseError as error:
             if error.status_code == 404:
-                raise LLMError(
+                raise ModelNotInstalledError(
                     f"The model '{self.model}' is not installed. "
-                    f"Install it with: ollama pull {self.model}"
+                    f"Install it with: ollama pull {self.model}",
+                    self.model,
                 ) from None
             raise LLMError(f"Ollama returned an error: {error.error}") from None
         return response.message.content or ""

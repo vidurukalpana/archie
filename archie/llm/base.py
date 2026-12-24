@@ -12,6 +12,16 @@ class LLMError(Exception):
     """Model unreachable or no valid reply. The message is shown to the user."""
 
 
+class NotRunningError(LLMError):
+    """The model service cannot be reached."""
+
+
+class ModelNotInstalledError(LLMError):
+    def __init__(self, message: str, model: str):
+        super().__init__(message)
+        self.model = model
+
+
 class LLMProvider(ABC):
     # Retries used by the last generate() call (0 or 1)
     last_retry_count: int = 0
