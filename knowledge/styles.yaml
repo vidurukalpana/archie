@@ -1,0 +1,364 @@
+# Architectural styles. Ratings: 1 = weak, 5 = strong (guide section 5.1).
+# Ratings are starting judgements for review, not published data.
+
+styles:
+  - id: layered
+    name: Layered (3-tier)
+    summary: The system is split into layers, such as user interface, business logic and data, and each layer only talks to the layer below it.
+    ratings:
+      performance: 3
+      scalability: 3
+      availability: 3
+      security: 4
+      modifiability: 3
+      testability: 4
+      interoperability: 3
+      simplicity: 5
+    use_when:
+      - Users send requests and wait for answers, as in most web apps
+      - One small team builds and runs the system
+      - The business logic is moderate and fits one code base
+    avoid_when:
+      - Parts of the system must scale or be released separately
+      - Work is a continuous stream of events
+    strengths:
+      - Easy to understand, build and explain
+      - Clear place for each kind of code
+      - Each layer can be tested on its own
+    weaknesses:
+      - Every request passes through all layers, which adds delay
+      - The whole system is usually deployed and scaled as one unit
+      - Changes to a feature often touch every layer
+    typical_components:
+      - Web user interface
+      - Business logic layer
+      - Data access layer
+      - Database
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (layered and multi-tier patterns)
+      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (layered style)
+      - https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/n-tier
+
+  - id: modular_monolith
+    name: Modular monolith
+    summary: One deployable application that is split inside into separate modules, each owning one business area and talking to others through clear interfaces.
+    ratings:
+      performance: 4
+      scalability: 3
+      availability: 3
+      security: 4
+      modifiability: 4
+      testability: 4
+      interoperability: 3
+      simplicity: 4
+    use_when:
+      - One team wants clear structure without running many services
+      - Business areas are known but may later become separate services
+      - Fast calls between parts matter
+    avoid_when:
+      - Several teams must release their parts on different schedules
+      - Parts of the system need very different amounts of computing power
+    strengths:
+      - Simple to deploy and run, as there is one application
+      - Calls between modules are fast, in-process calls
+      - Module borders make later splitting into services easier
+    weaknesses:
+      - The whole application is scaled as one unit
+      - Module borders can erode without discipline
+      - One serious fault can stop the whole application
+    typical_components:
+      - Web user interface
+      - Business modules, one per area
+      - Shared module interfaces
+      - Database with a separate schema per module
+    sources:
+      - https://martinfowler.com/bliki/MonolithFirst.html
+      - https://microservices.io/patterns/monolithic.html
+
+  - id: microservices
+    name: Microservices
+    summary: The system is made of many small services, each owning one business capability and its data, deployed and scaled on its own.
+    ratings:
+      performance: 3
+      scalability: 5
+      availability: 5
+      security: 3
+      modifiability: 5
+      testability: 3
+      interoperability: 4
+      simplicity: 1
+    use_when:
+      - Several teams must build and release their parts independently
+      - Parts of the system need to scale separately
+      - The system must keep working when one part fails
+    avoid_when:
+      - One small team builds the whole system
+      - The business areas are not yet clear
+      - The team has little experience running distributed systems
+    strengths:
+      - Each service can be released and scaled on its own
+      - A failure in one service need not stop the others
+      - Teams can work and choose tools independently
+    weaknesses:
+      - Much more complex to build, test, deploy and monitor
+      - Network calls between services add delay and new failure points
+      - Keeping data consistent across services is hard
+    typical_components:
+      - API gateway
+      - Business services, one per capability
+      - Database per service
+      - Message broker
+      - Service discovery and monitoring
+    sources:
+      - https://microservices.io/patterns/microservices.html
+      - https://martinfowler.com/articles/microservices.html
+      - https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/microservices
+
+  - id: soa
+    name: Service-oriented (SOA)
+    summary: Business functions are offered as shared services with standard interfaces, often connected through an integration layer such as an enterprise service bus.
+    ratings:
+      performance: 2
+      scalability: 3
+      availability: 3
+      security: 3
+      modifiability: 4
+      testability: 3
+      interoperability: 5
+      simplicity: 2
+    use_when:
+      - Many existing systems must work together
+      - Business functions should be reused across the organisation
+      - Systems use different technologies and need standard interfaces
+    avoid_when:
+      - A new system with few or no existing systems to connect
+      - Fast response times are critical
+    strengths:
+      - Connects old and new systems through standard interfaces
+      - Services can be reused by many applications
+      - Systems can be replaced behind a stable interface
+    weaknesses:
+      - The integration layer adds delay and can become a bottleneck
+      - Governance and standard interfaces add a lot of work
+      - Hard to test the full flow across many systems
+    typical_components:
+      - Enterprise service bus or integration layer
+      - Business services
+      - Adapters for existing systems
+      - Service registry
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (service-oriented architecture pattern)
+
+  - id: event_driven
+    name: Event-driven (pub-sub)
+    summary: Parts of the system publish events when something happens, and other parts subscribe and react to them without knowing who sent them.
+    ratings:
+      performance: 4
+      scalability: 5
+      availability: 4
+      security: 3
+      modifiability: 5
+      testability: 2
+      interoperability: 4
+      simplicity: 2
+    use_when:
+      - Data arrives as a continuous flow, such as sensor readings
+      - Many parts must react to the same thing at the same time
+      - New reactions should be added without changing the senders
+    avoid_when:
+      - Users need an immediate answer to each request
+      - The flow of work must be easy to follow and debug
+    strengths:
+      - Senders and receivers are loosely coupled
+      - Handles high volumes by adding more consumers
+      - New consumers can be added without changing producers
+    weaknesses:
+      - The overall flow is hard to follow, test and debug
+      - Events may arrive late, twice or out of order
+      - The message broker must be highly reliable
+    typical_components:
+      - Event producers
+      - Message broker
+      - Event consumers
+      - Event store or database
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (publish-subscribe pattern)
+      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (event-based and publish-subscribe styles)
+      - https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
+      - https://martinfowler.com/articles/201701-event-driven.html
+
+  - id: pipe_and_filter
+    name: Pipe-and-filter
+    summary: Data flows through a chain of independent steps (filters) connected by pipes, where each step transforms the data and passes it on.
+    ratings:
+      performance: 4
+      scalability: 4
+      availability: 3
+      security: 3
+      modifiability: 4
+      testability: 4
+      interoperability: 3
+      simplicity: 3
+    use_when:
+      - Data goes through a fixed series of processing steps
+      - Steps should be reusable or reordered
+      - Steps can run in parallel on a stream of data
+    avoid_when:
+      - Users interact with the system and wait for answers
+      - Steps need to share a lot of state
+    strengths:
+      - Each step is simple and can be tested alone
+      - Steps can be reused, replaced or reordered
+      - Steps can run in parallel
+    weaknesses:
+      - Not suited to interactive use
+      - Converting data between steps adds overhead
+      - Error handling across the whole chain is hard
+    typical_components:
+      - Data source
+      - Processing filters
+      - Pipes or queues between filters
+      - Data sink
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (pipe-and-filter pattern)
+      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (pipe-and-filter style)
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/pipes-and-filters
+
+  - id: batch_sequential
+    name: Batch-sequential
+    summary: Work runs as a series of separate programs, one after another, where each program reads the whole input, processes it and writes the whole output for the next.
+    ratings:
+      performance: 3
+      scalability: 3
+      availability: 2
+      security: 4
+      modifiability: 3
+      testability: 4
+      interoperability: 2
+      simplicity: 5
+    use_when:
+      - Work runs at fixed times, such as nightly or monthly
+      - Nobody waits for the result while it runs
+      - Each run must be easy to check and repeat
+    avoid_when:
+      - Users need results straight away
+      - Data arrives all the time and must be handled at once
+    strengths:
+      - Very simple to understand, build and run
+      - Each step's output can be checked before the next step
+      - A failed run can simply be run again
+    weaknesses:
+      - Results are only available after the whole run
+      - No interaction while a run is in progress
+      - Long runs can block the next scheduled run
+    typical_components:
+      - Scheduler
+      - Input reader
+      - Processing steps
+      - Output writer
+      - Files or database for results
+    sources:
+      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (batch-sequential style)
+
+  - id: microkernel
+    name: Microkernel (plug-in)
+    summary: A small core system provides the basic functions, and extra features are added as separate plug-ins that follow a defined interface.
+    ratings:
+      performance: 3
+      scalability: 2
+      availability: 3
+      security: 3
+      modifiability: 5
+      testability: 4
+      interoperability: 3
+      simplicity: 3
+    use_when:
+      - Other developers must be able to add their own features
+      - Customers need different sets of features
+      - The core is stable but features change often
+    avoid_when:
+      - The system must scale to many users across many servers
+      - There is no clear, stable core
+    strengths:
+      - New features are added without changing the core
+      - Plug-ins can be developed and tested separately
+      - Unused features can be left out
+    weaknesses:
+      - The plug-in interface is hard to change later
+      - Badly written plug-ins can harm the whole system
+      - Scaling is limited by the single core
+    typical_components:
+      - Core system
+      - Plug-in interface
+      - Plug-in registry
+      - Plug-ins
+    sources: []
+
+  - id: serverless
+    name: Serverless
+    summary: Small functions run on a cloud platform only when triggered by an event or request, and the platform handles servers and scaling.
+    ratings:
+      performance: 3
+      scalability: 5
+      availability: 4
+      security: 3
+      modifiability: 4
+      testability: 2
+      interoperability: 3
+      simplicity: 3
+    use_when:
+      - Load changes a lot or comes in bursts
+      - Work splits into small tasks triggered by events or requests
+      - The team does not want to manage servers
+    avoid_when:
+      - Tasks run for a long time or need steady, fast responses
+      - Data must stay on the organisation's own servers
+    strengths:
+      - Scales up and down automatically
+      - Pay only for the time functions run
+      - No servers to manage
+    weaknesses:
+      - Slow first response after idle time (cold start)
+      - Tied to one cloud provider's platform
+      - Hard to test and debug locally
+    typical_components:
+      - API gateway
+      - Functions
+      - Managed database
+      - Event triggers or queues
+    sources:
+      - https://martinfowler.com/articles/serverless.html
+      - https://docs.aws.amazon.com/wellarchitected/latest/serverless-applications-lens/welcome.html
+
+  - id: peer_to_peer
+    name: Peer-to-peer
+    summary: Every node is equal and can act as both client and server, sharing resources directly with other nodes without a central server.
+    ratings:
+      performance: 3
+      scalability: 5
+      availability: 5
+      security: 1
+      modifiability: 2
+      testability: 1
+      interoperability: 2
+      simplicity: 2
+    use_when:
+      - Many users share files or computing power directly
+      - The system must work without any central server
+    avoid_when:
+      - One organisation must control the data
+      - Strong security and access control are needed
+    strengths:
+      - No single point of failure
+      - Capacity grows as more peers join
+    weaknesses:
+      - Hard to secure and to control who sees what
+      - Hard to test, monitor and update all peers
+      - Data may be inconsistent between peers
+    typical_components:
+      - Peer nodes
+      - Peer discovery
+      - Shared data store on each peer
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (peer-to-peer pattern)
+      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (peer-to-peer style)
