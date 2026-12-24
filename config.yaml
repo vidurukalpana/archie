@@ -1,0 +1,6 @@
+provider: ollama            # the only provider for now
+model: llama3.2:1b
+temperature: 0.2
+ollama:
+  num_ctx: 4096
+  keep_alive: 5m            # frees memory after 5 idle minutes
