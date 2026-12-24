@@ -183,3 +183,42 @@ Example reply for a different system:
 
 Explain why {runner_up.name} was not chosen."""
     return system, user
+
+
+EXAMPLE_DESIGN = {
+    "components": [
+        {"name": "Catalogue web pages", "responsibility": "Lets members search for books"},
+        {"name": "Reservation logic", "responsibility": "Checks and stores book reservations"},
+        {"name": "Member login", "responsibility": "Checks who the member is"},
+        {"name": "Library database", "responsibility": "Stores books, members and reservations"},
+    ],
+    "connections": [
+        {"source": "Catalogue web pages", "target": "Member login", "label": "log in"},
+        {"source": "Catalogue web pages", "target": "Reservation logic", "label": "reserve book"},
+        {"source": "Reservation logic", "target": "Library database", "label": "save reservation"},
+    ],
+}
+
+
+def design_prompts(requirements: str, style: Style) -> tuple[str, str]:
+    system = f"""You design the main components of a software system that uses the {style.name} architecture style.
+{style.summary}
+
+Typical components of this style:
+{_bullets(style.typical_components)}
+
+Adapt these components to the system in the requirements. Give each one a name that fits
+this system, not a general name. Give 4 to 8 components, each with a short responsibility.
+Then list the connections between them. "source" and "target" must be names from your
+component list. "label" says what is sent, in 1 to 3 words.
+
+Reply only with JSON with the keys "components" and "connections".
+
+Example reply for a library website:
+{json.dumps(EXAMPLE_DESIGN)}"""
+
+    user = f"""Requirements:
+{requirements}
+
+Design the components and connections for this system."""
+    return system, user
