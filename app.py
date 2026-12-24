@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import altair as alt
 import streamlit as st
 
 from archie.config import ConfigError, get_provider, load_config
@@ -10,7 +11,7 @@ from archie.llm import LLMError
 from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, SignalAnalysis
 from archie.pipeline import analyse, recommend
 from archie.prompts import ATTRIBUTE_MEANINGS
-from archie.scoring import ScoringError
+from archie.scoring import CLOSE_CALL_LIMIT, Ranking, ScoringError
 
 EXAMPLES_DIR = Path(__file__).parent / "examples"
 EXAMPLES = {
@@ -19,6 +20,8 @@ EXAMPLES = {
     "Monthly payroll": "payroll.txt",
 }
 NO_EXAMPLE = "Write my own"
+BLUE = "#1F4FD8"
+LIGHT_BLUE = "#A9C1F5"
 
 st.set_page_config(page_title="Archie", page_icon=":material/architecture:")
 
@@ -103,6 +106,53 @@ def show_review(knowledge) -> None:
             st.checkbox(signal.meaning, key=f"signal_{signal.id}")
 
 
+def show_ranking(ranking: Ranking) -> None:
+    st.subheader("3. Ranking of all styles")
+    winner = ranking.styles[0]
+    if ranking.close_call:
+        runner_up = ranking.styles[1]
+        st.info(
+            f"**Close call:** {winner.name} and {runner_up.name} are within "
+            f"{CLOSE_CALL_LIMIT} points of each other. {winner.name} is listed first "
+            "because it is simpler. Both are good options.",
+            icon=":material/balance:",
+        )
+
+    rows = [
+        {
+            "Rank": rank,
+            "Style": style.name,
+            "Score": round(style.score, 2),
+            "From ratings": round(style.rating_score, 2),
+            "Signal adjustments": ", ".join(
+                f"{name} {value:+g}" for name, value in style.adjustments.items()
+            ) or "none",
+        }
+        for rank, style in enumerate(ranking.styles, start=1)
+    ]
+    order = [row["Style"] for row in rows]
+    bars = alt.Chart(alt.Data(values=rows)).mark_bar(cornerRadiusEnd=4).encode(
+        x=alt.X("Score:Q", title="Score"),
+        y=alt.Y("Style:N", sort=order, title=None),
+        color=alt.condition(
+            alt.datum.Rank == 1, alt.value(BLUE), alt.value(LIGHT_BLUE)
+        ),
+        tooltip=["Rank:O", "Style:N", "Score:Q", "From ratings:Q", "Signal adjustments:N"],
+    )
+    labels = bars.mark_text(align="left", dx=4, color="#14213D").encode(
+        text=alt.Text("Score:Q", format=".2f")
+    )
+    st.altair_chart((bars + labels).properties(height=360), width="stretch")
+
+    with st.expander("How each score was calculated", icon=":material/calculate:"):
+        st.markdown(
+            "**Score = weighted average of the style's ratings + signal adjustments.** "
+            "Each style is rated 1 to 5 for every quality. The ratings are averaged "
+            "using your weights, then each true fact adds or removes points."
+        )
+        st.dataframe(rows, hide_index=True, width="stretch")
+
+
 st.title(":blue[Archie]")
 st.markdown("##### Your software architecture assistant")
 st.write(
@@ -147,7 +197,10 @@ if "recommendation" in st.session_state:
             "is out of date. Click **Recommend** to update it.",
             icon=":material/update:",
         )
-    winner = st.session_state.recommendation.ranking.styles[0]
+    recommendation = st.session_state.recommendation
+    winner = recommendation.ranking.styles[0]
     st.success(f"Recommended architecture: **{winner.name}**", icon=":material/check_circle:")
+    with st.container(border=True):
+        show_ranking(recommendation.ranking)
 
 st.caption(f"Runs locally with {config.model} through Ollama.")
