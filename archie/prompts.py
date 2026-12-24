@@ -97,10 +97,11 @@ Decide true or false for each statement."""
     return system, user
 
 
+# About a library, so its sentences cannot be reused for another system
 EXAMPLE_JUSTIFICATION = {
-    "reasons": ["One developer can build and run a single layered website."],
-    "trade_offs": ["The whole site must be deployed at once for any change."],
-    "risks": ["A busy day could slow down every page, as all requests share one server."],
+    "reasons": ["Members searching for books and reserving them are simple requests that fit a layered website."],
+    "trade_offs": ["Adding a mobile app for members later means changing every layer of the library site."],
+    "risks": ["If the single library server fails, members cannot reserve books until it is fixed."],
 }
 
 
@@ -129,6 +130,8 @@ def winner_prompts(
     system = f"""You explain why a software architecture style was chosen for a system.
 The style has already been chosen by a scoring method. Do not suggest a different style.
 Use only the facts below. Refer to the user's requirements in every point.
+Write each point in your own words about this system: name something from the requirements,
+such as its users, its data or what it must do. Do not copy the style facts or the example.
 Give 2 to 4 short points in each list.
 
 Chosen style:

@@ -3,6 +3,7 @@
 from pydantic import BaseModel
 
 from archie.llm import LLMProvider
+from archie.models import Design, Justification, RunnerUpExplanation
 
 
 class FakeProvider(LLMProvider):
@@ -14,3 +15,19 @@ class FakeProvider(LLMProvider):
         if isinstance(reply, Exception):
             raise reply
         return reply
+
+
+def recommend_replies() -> list[BaseModel]:
+    """Valid replies for one recommend() call, in the order it asks for them."""
+    return [
+        Justification(reasons=["Fits a small team"], trade_offs=["One unit"], risks=["Load peaks"]),
+        RunnerUpExplanation(style="wrong_id", why_not_chosen="Less simple."),
+        RunnerUpExplanation(style="wrong_id", why_not_chosen="Data must stay on site."),
+        Design(
+            components=[
+                {"name": "Exam pages", "responsibility": "Show exams"},
+                {"name": "Exam database", "responsibility": "Store answers"},
+            ],
+            connections=[{"source": "Exam pages", "target": "Exam database", "label": "answers"}],
+        ),
+    ]
