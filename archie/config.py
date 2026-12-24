@@ -17,6 +17,8 @@ class ConfigError(Exception):
 class OllamaSettings(BaseModel):
     num_ctx: int = Field(default=4096, gt=0)
     keep_alive: str = "5m"
+    num_predict: int = Field(default=1024, gt=0)
+    timeout: float = Field(default=120, gt=0)
 
 
 class Config(BaseModel):
@@ -46,6 +48,8 @@ def get_provider(config: Config) -> LLMProvider:
             temperature=config.temperature,
             num_ctx=config.ollama.num_ctx,
             keep_alive=config.ollama.keep_alive,
+            num_predict=config.ollama.num_predict,
+            timeout=config.ollama.timeout,
         )
     raise ConfigError(
         f"Unknown LLM provider '{config.provider}' in config.yaml. "

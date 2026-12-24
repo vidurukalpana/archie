@@ -1,5 +1,6 @@
 """LLM provider for a local Ollama server."""
 
+import httpx
 import ollama
 from pydantic import ValidationError
 
@@ -7,12 +8,22 @@ from archie.llm.base import LLMError, LLMProvider, ReplyModel
 
 
 class OllamaProvider(LLMProvider):
-    def __init__(self, model: str, temperature: float, num_ctx: int, keep_alive: str):
+    def __init__(
+        self,
+        model: str,
+        temperature: float,
+        num_ctx: int,
+        keep_alive: str,
+        num_predict: int,
+        timeout: float,
+    ):
         self.model = model
         self.temperature = temperature
         self.num_ctx = num_ctx
         self.keep_alive = keep_alive
-        self.client = ollama.Client()
+        self.num_predict = num_predict
+        self.timeout = timeout
+        self.client = ollama.Client(timeout=timeout)
 
     def generate(
         self,
@@ -59,9 +70,19 @@ class OllamaProvider(LLMProvider):
                 messages=messages,
                 # JSON schema forces the reply into the shape of reply_model
                 format=reply_model.model_json_schema(),
-                options={"temperature": self.temperature, "num_ctx": self.num_ctx},
+                options={
+                    "temperature": self.temperature,
+                    "num_ctx": self.num_ctx,
+                    # A cut-off reply is invalid JSON, so it is retried like any invalid reply
+                    "num_predict": self.num_predict,
+                },
                 keep_alive=self.keep_alive,
             )
+        except httpx.TimeoutException:
+            raise LLMError(
+                f"The model took longer than {self.timeout:g} seconds to reply. "
+                "Please try again."
+            ) from None
         except ConnectionError:
             raise LLMError(
                 "Ollama is not running. Start the Ollama app "

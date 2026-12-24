@@ -7,7 +7,10 @@ import streamlit as st
 from archie.config import ConfigError, get_provider, load_config
 from archie.knowledge import load_knowledge
 from archie.llm import LLMError
-from archie.pipeline import analyse
+from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, SignalAnalysis
+from archie.pipeline import analyse, recommend
+from archie.prompts import ATTRIBUTE_MEANINGS
+from archie.scoring import ScoringError
 
 EXAMPLES_DIR = Path(__file__).parent / "examples"
 EXAMPLES = {
@@ -32,7 +35,8 @@ def load_example() -> None:
     if choice != NO_EXAMPLE:
         path = EXAMPLES_DIR / EXAMPLES[choice]
         st.session_state.requirements = path.read_text(encoding="utf-8").strip()
-    st.session_state.pop("analysis", None)
+    for key in ("analysis", "recommendation", "recommended_with"):
+        st.session_state.pop(key, None)
 
 
 def run_analysis(provider) -> None:
@@ -42,32 +46,61 @@ def run_analysis(provider) -> None:
         return
     with st.spinner("Reading your requirements... this takes a few seconds."):
         try:
-            st.session_state.analysis = analyse(text, provider)
+            analysis = analyse(text, provider)
         except LLMError as error:
             st.error(str(error))
+            return
+    st.session_state.analysis = analysis
+    # Fill the sliders and checkboxes with the model's answer
+    for name in ATTRIBUTES:
+        st.session_state[f"weight_{name}"] = getattr(analysis.weights, name)
+    for name in SIGNALS:
+        st.session_state[f"signal_{name}"] = getattr(analysis.signals, name)
+    st.session_state.pop("recommendation", None)
 
 
-def show_analysis(analysis, knowledge) -> None:
-    st.subheader("2. What Archie found")
-    st.caption(f"Analysed in {analysis.seconds:.1f} seconds.")
+def current_inputs() -> tuple[str, AttributeAnalysis, SignalAnalysis]:
+    weights = AttributeAnalysis(**{n: st.session_state[f"weight_{n}"] for n in ATTRIBUTES})
+    signals = SignalAnalysis(**{n: st.session_state[f"signal_{n}"] for n in SIGNALS})
+    return st.session_state.requirements.strip(), weights, signals
 
-    left, right = st.columns(2)
+
+def run_recommendation(provider, knowledge) -> None:
+    text, weights, signals = current_inputs()
+    with st.spinner("Ranking styles and writing the explanation... this takes about 10 seconds."):
+        try:
+            st.session_state.recommendation = recommend(text, weights, signals, provider, knowledge)
+        except ScoringError as error:
+            st.warning(str(error))
+            return
+    st.session_state.recommended_with = (text, weights, signals)
+
+
+def show_review(knowledge) -> None:
+    analysis = st.session_state.analysis
+    st.subheader("2. Check and adjust")
+    st.caption(
+        f"Archie read your requirements in {analysis.seconds:.1f} seconds. "
+        "A small model can make mistakes, so please check its answer and correct it."
+    )
+
+    left, right = st.columns(2, gap="large")
     with left:
-        st.markdown("**Most important quality attributes**")
-        weights = sorted(
-            ((name, weight) for name, weight in analysis.weights.model_dump().items() if weight),
-            key=lambda item: item[1],
-            reverse=True,
-        )
-        for name, weight in weights:
-            st.progress(weight / 5, text=f"{name.capitalize()}: {weight} / 5")
+        st.markdown("**How important is each quality?**")
+        st.caption("0 = does not matter, 5 = critical")
+        for name in ATTRIBUTES:
+            st.slider(
+                name.capitalize(),
+                min_value=0,
+                max_value=5,
+                key=f"weight_{name}",
+                help=f"The system {ATTRIBUTE_MEANINGS[name]}.",
+            )
     with right:
-        st.markdown("**Facts about the system**")
-        found = [s for s in knowledge.signals if getattr(analysis.signals, s.id)]
-        for signal in found:
-            st.badge(signal.meaning, icon=":material/check:", color="blue")
-        if not found:
-            st.caption("No facts found.")
+        st.markdown("**Which facts are true for the system?**")
+        st.caption("These facts move some styles up or down.")
+        for signal in knowledge.signals:
+            st.checkbox(signal.meaning, key=f"signal_{signal.id}")
 
 
 st.title(":blue[Archie]")
@@ -103,6 +136,18 @@ with st.container(border=True):
 
 if "analysis" in st.session_state:
     with st.container(border=True):
-        show_analysis(st.session_state.analysis, knowledge)
+        show_review(knowledge)
+        if st.button("Recommend", type="primary", icon=":material/auto_awesome:"):
+            run_recommendation(provider, knowledge)
+
+if "recommendation" in st.session_state:
+    if st.session_state.recommended_with != current_inputs():
+        st.info(
+            "You changed the requirements or the values above, so this recommendation "
+            "is out of date. Click **Recommend** to update it.",
+            icon=":material/update:",
+        )
+    winner = st.session_state.recommendation.ranking.styles[0]
+    st.success(f"Recommended architecture: **{winner.name}**", icon=":material/check_circle:")
 
 st.caption(f"Runs locally with {config.model} through Ollama.")

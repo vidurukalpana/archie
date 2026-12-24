@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from pydantic import BaseModel
 
@@ -12,7 +13,7 @@ class Answer(BaseModel):
 
 def make_provider(replies: list[str | Exception]) -> OllamaProvider:
     """Ollama provider whose network call returns the given replies in order."""
-    provider = OllamaProvider("llama3.2:1b", 0.2, 4096, "5m")
+    provider = OllamaProvider("llama3.2:1b", 0.2, 4096, "5m", num_predict=1024, timeout=120)
 
     def fake_chat(**kwargs):
         reply = replies.pop(0)
@@ -45,4 +46,10 @@ def test_invalid_reply_twice_raises_error():
 def test_ollama_not_running_raises_clear_error():
     provider = make_provider([ConnectionError()])
     with pytest.raises(LLMError, match="Ollama is not running"):
+        provider.generate("system", "user", Answer)
+
+
+def test_slow_reply_raises_clear_error():
+    provider = make_provider([httpx.ReadTimeout("timed out")])
+    with pytest.raises(LLMError, match="longer than 120 seconds"):
         provider.generate("system", "user", Answer)
