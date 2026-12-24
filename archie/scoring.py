@@ -8,6 +8,8 @@ from pydantic import BaseModel
 from archie.knowledge import KnowledgeBase
 from archie.models import ATTRIBUTES
 
+CLOSE_CALL_LIMIT = 0.2
+
 
 class ScoringError(Exception):
     pass
@@ -19,11 +21,17 @@ class StyleScore(BaseModel):
     rating_score: float
     adjustments: dict[str, float]  # signal id -> change to the score
     score: float
+    simplicity: int
+
+
+class Ranking(BaseModel):
+    styles: list[StyleScore]  # best first
+    close_call: bool
 
 
 def rank_styles(
     weights: dict[str, int], signals: dict[str, bool], knowledge: KnowledgeBase
-) -> list[StyleScore]:
+) -> Ranking:
     """Score every style and return them from best to worst."""
     total_weight = sum(weights.get(name, 0) for name in ATTRIBUTES)
     if total_weight == 0:
@@ -47,7 +55,20 @@ def rank_styles(
                 rating_score=rating_score,
                 adjustments=adjustments,
                 score=rating_score + sum(adjustments.values()),
+                simplicity=style.ratings.simplicity,
             )
         )
 
-    return sorted(results, key=lambda result: result.score, reverse=True)
+    # Equal scores: simpler style first, then the order in styles.yaml
+    results.sort(key=lambda result: (-result.score, -result.simplicity))
+    return apply_close_call(results)
+
+
+def apply_close_call(styles: list[StyleScore]) -> Ranking:
+    """Mark a close call and put the simpler of the top two first."""
+    first, second = styles[0], styles[1]
+    # Rounding avoids float errors such as 5.2 - 5.0 = 0.20000000000000018
+    close_call = round(first.score - second.score, 9) <= CLOSE_CALL_LIMIT
+    if close_call and second.simplicity > first.simplicity:
+        styles[0], styles[1] = second, first
+    return Ranking(styles=styles, close_call=close_call)
