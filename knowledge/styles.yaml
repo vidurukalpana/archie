@@ -36,7 +36,7 @@ styles:
       - Database
     sources:
       - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (layered and multi-tier patterns)
-      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (layered style)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (layered style)"
       - https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/n-tier
 
   - id: modular_monolith
@@ -183,7 +183,7 @@ styles:
       - Event store or database
     sources:
       - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (publish-subscribe pattern)
-      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (event-based and publish-subscribe styles)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (event-based and publish-subscribe styles)"
       - https://learn.microsoft.com/en-us/azure/architecture/guide/architecture-styles/event-driven
       - https://martinfowler.com/articles/201701-event-driven.html
 
@@ -221,7 +221,7 @@ styles:
       - Data sink
     sources:
       - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (pipe-and-filter pattern)
-      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (pipe-and-filter style)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (pipe-and-filter style)"
       - https://learn.microsoft.com/en-us/azure/architecture/patterns/pipes-and-filters
 
   - id: batch_sequential
@@ -258,7 +258,7 @@ styles:
       - Output writer
       - Files or database for results
     sources:
-      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (batch-sequential style)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (batch-sequential style)"
 
   - id: microkernel
     name: Microkernel (plug-in)
@@ -361,4 +361,4 @@ styles:
       - Shared data store on each peer
     sources:
       - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (peer-to-peer pattern)
-      - Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (peer-to-peer style)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (peer-to-peer style)"
