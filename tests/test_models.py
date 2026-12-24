@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from archie.models import SIGNALS, AttributeAnalysis, Design, SignalAnalysis
+from archie.models import SIGNALS, AttributeAnalysis, Design, SignalAnalysis, TopAttributes
 
 WEIGHTS = {
     "performance": 3,
@@ -38,3 +38,15 @@ def test_unknown_signal_is_rejected():
 def test_design_without_components_is_rejected():
     with pytest.raises(ValidationError):
         Design(components=[], connections=[])
+
+
+def test_top_attributes_become_weights_5_4_3():
+    top = TopAttributes(first="security", second="testability", third="simplicity")
+    weights = top.to_weights()
+    assert (weights.security, weights.testability, weights.simplicity) == (5, 4, 3)
+    assert weights.performance == 0
+
+
+def test_repeated_top_attribute_is_rejected():
+    with pytest.raises(ValidationError):
+        TopAttributes(first="security", second="security", third="simplicity")

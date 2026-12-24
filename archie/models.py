@@ -1,8 +1,8 @@
 """Pydantic models for LLM replies. Kept flat so a small model can follow them."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # The 8 quality attributes from guide section 5.1.
 ATTRIBUTES = (
@@ -46,6 +46,28 @@ class AttributeAnalysis(StrictModel):
     testability: Weight
     interoperability: Weight
     simplicity: Weight
+
+
+Attribute = Literal[ATTRIBUTES]
+
+
+class TopAttributes(StrictModel):
+    """Reply to the attribute prompt: the three most important attributes."""
+
+    first: Attribute
+    second: Attribute
+    third: Attribute
+
+    @model_validator(mode="after")
+    def check_different(self) -> "TopAttributes":
+        if len({self.first, self.second, self.third}) < 3:
+            raise ValueError("the three attributes must be different")
+        return self
+
+    def to_weights(self) -> AttributeAnalysis:
+        weights = dict.fromkeys(ATTRIBUTES, 0)
+        weights.update({self.first: 5, self.second: 4, self.third: 3})
+        return AttributeAnalysis(**weights)
 
 
 class SignalAnalysis(StrictModel):

@@ -2,6 +2,7 @@
 
 import json
 
+from archie.knowledge import Style, Tactic
 from archie.models import ATTRIBUTES, SIGNALS
 
 ATTRIBUTE_MEANINGS = {
@@ -33,16 +34,7 @@ EXAMPLE_REQUIREMENTS = (
     "One developer will build and maintain it, so it must stay simple."
 )
 
-EXAMPLE_WEIGHTS = {
-    "performance": 3,
-    "scalability": 1,
-    "availability": 2,
-    "security": 4,
-    "modifiability": 1,
-    "testability": 0,
-    "interoperability": 0,
-    "simplicity": 5,
-}
+EXAMPLE_TOP_ATTRIBUTES = {"first": "simplicity", "second": "security", "third": "performance"}
 
 EXAMPLE_SIGNALS = {
     "request_response": True,
@@ -61,27 +53,24 @@ def _meaning_list(meanings: dict[str, str]) -> str:
 
 
 def attribute_prompts(requirements: str) -> tuple[str, str]:
-    system = f"""You read software requirements and rate how important each quality attribute is.
-Give every attribute a whole number from 0 to 5:
-0 = not needed, 1 = minor, 3 = important, 5 = critical.
-Give 5 to at most two attributes: the ones the requirements stress most.
-Give 0 to attributes the requirements do not mention.
+    system = f"""You read software requirements and choose the three most important quality attributes.
+"first" is the most important, then "second", then "third". Choose three different attributes.
 
 Attributes:
 {_meaning_list({name: ATTRIBUTE_MEANINGS[name] for name in ATTRIBUTES})}
 
-Reply only with JSON that has exactly these keys.
+Reply only with JSON with the keys "first", "second" and "third".
 
 Example requirements:
 {EXAMPLE_REQUIREMENTS}
 
 Example reply:
-{json.dumps(EXAMPLE_WEIGHTS)}"""
+{json.dumps(EXAMPLE_TOP_ATTRIBUTES)}"""
 
     user = f"""Requirements:
 {requirements}
 
-Rate each attribute from 0 to 5."""
+Choose the three most important attributes."""
     return system, user
 
 
@@ -105,4 +94,131 @@ Example reply:
 {requirements}
 
 Decide true or false for each statement."""
+    return system, user
+
+
+EXAMPLE_JUSTIFICATION = {
+    "reasons": ["One developer can build and run a single layered website."],
+    "trade_offs": ["The whole site must be deployed at once for any change."],
+    "risks": ["A busy day could slow down every page, as all requests share one server."],
+}
+
+
+def _bullets(items: list[str]) -> str:
+    return "\n".join(f"- {item}" for item in items)
+
+
+def _style_facts(style: Style) -> str:
+    return f"""{style.name}: {style.summary}
+Use when:
+{_bullets(style.use_when)}
+Avoid when:
+{_bullets(style.avoid_when)}
+Strengths:
+{_bullets(style.strengths)}
+Weaknesses:
+{_bullets(style.weaknesses)}"""
+
+
+def winner_prompts(
+    requirements: str, top_attributes: list[str], style: Style, tactics: list[Tactic]
+) -> tuple[str, str]:
+    tactic_lines = _bullets(
+        [f"{t.name} ({t.attribute}): {t.description} Cost: {t.cost}" for t in tactics]
+    )
+    system = f"""You explain why a software architecture style was chosen for a system.
+The style has already been chosen by a scoring method. Do not suggest a different style.
+Use only the facts below. Refer to the user's requirements in every point.
+Give 2 to 4 short points in each list.
+
+Chosen style:
+{_style_facts(style)}
+
+Most important quality attributes: {", ".join(top_attributes)}
+
+Tactics that support these attributes:
+{tactic_lines}
+
+Reply only with JSON with the keys "reasons", "trade_offs" and "risks". Each is a list of short sentences.
+
+Example reply for a different system:
+{json.dumps(EXAMPLE_JUSTIFICATION)}"""
+
+    user = f"""Requirements:
+{requirements}
+
+Explain why {style.name} fits these requirements."""
+    return system, user
+
+
+def runner_up_prompts(
+    requirements: str,
+    winner: Style,
+    winner_score: float,
+    runner_up: Style,
+    runner_up_score: float,
+) -> tuple[str, str]:
+    example = {
+        "style": "microservices",
+        "why_not_chosen": "One developer cannot run many separate services for a small library site.",
+    }
+    system = f"""You explain why a software architecture style was not chosen for a system.
+A scoring method ranked {winner.name} (score {winner_score:.2f}) above {runner_up.name} (score {runner_up_score:.2f}).
+Use only the facts below. Refer to the user's requirements.
+
+Chosen style:
+{_style_facts(winner)}
+
+Style not chosen:
+{_style_facts(runner_up)}
+
+Reply only with JSON with the keys "style" and "why_not_chosen".
+"style" must be "{runner_up.id}". "why_not_chosen" is one or two sentences.
+
+Example reply for a different system:
+{json.dumps(example)}"""
+
+    user = f"""Requirements:
+{requirements}
+
+Explain why {runner_up.name} was not chosen."""
+    return system, user
+
+
+EXAMPLE_DESIGN = {
+    "components": [
+        {"name": "Catalogue web pages", "responsibility": "Lets members search for books"},
+        {"name": "Reservation logic", "responsibility": "Checks and stores book reservations"},
+        {"name": "Member login", "responsibility": "Checks who the member is"},
+        {"name": "Library database", "responsibility": "Stores books, members and reservations"},
+    ],
+    "connections": [
+        {"source": "Catalogue web pages", "target": "Member login", "label": "log in"},
+        {"source": "Catalogue web pages", "target": "Reservation logic", "label": "reserve book"},
+        {"source": "Reservation logic", "target": "Library database", "label": "save reservation"},
+    ],
+}
+
+
+def design_prompts(requirements: str, style: Style) -> tuple[str, str]:
+    system = f"""You design the main components of a software system that uses the {style.name} architecture style.
+{style.summary}
+
+Typical components of this style:
+{_bullets(style.typical_components)}
+
+Adapt these components to the system in the requirements. Give each one a name that fits
+this system, not a general name. Give 4 to 8 components, each with a short responsibility.
+Then list the connections between them. "source" and "target" must be names from your
+component list. "label" says what is sent, in 1 to 3 words.
+
+Reply only with JSON with the keys "components" and "connections".
+
+Example reply for a library website:
+{json.dumps(EXAMPLE_DESIGN)}"""
+
+    user = f"""Requirements:
+{requirements}
+
+Design the components and connections for this system."""
     return system, user
