@@ -1,0 +1,9 @@
+Our company runs factories with thousands of sensors that measure temperature, pressure and vibration. Each sensor sends a new reading every few seconds, all day and night, and we plan to add many more sensors and factories over the next two years.
+
+The system must take in this constant flow of readings without falling behind. When a reading shows a dangerous value, the right engineer must be alerted within a second or two, because a late alert can mean damaged machines or injured workers.
+
+Monitoring must continue even if part of the system fails, since the factories never stop.
+
+We often add new sensor types and new alert rules, and these changes should be quick to make without rebuilding everything.
+
+All sensor data belongs to our company and must be stored and managed by us.

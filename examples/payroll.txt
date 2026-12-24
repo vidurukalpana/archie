@@ -1,0 +1,9 @@
+Our company needs a system to pay its 800 employees. On the last working day of each month, the system reads the hours worked, leave and bonuses, calculates every employee's pay and tax, creates the payslips and sends a payment file to the bank.
+
+Salaries and bank details are highly sensitive. Only the payroll staff may see them, and every change must be recorded.
+
+Mistakes in pay are serious, so every calculation must be easy to check against expected results before each monthly run.
+
+Nobody uses the system while it is working, and if a run fails, it can simply be run again later the same day.
+
+Our IT team is just two people, so the system must be simple to understand, fix and change when tax rules change. All payroll data must stay under our company's control.
