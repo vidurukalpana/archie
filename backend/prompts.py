@@ -23,8 +23,6 @@ SIGNAL_MEANINGS = {
     "small_team": "the text says the development or IT team is small",
     "independent_teams": "the text says several separate teams build and release their own parts",
     "many_legacy_systems": "the text says it must connect to many existing systems",
-    "third_party_plugins": "the text says outside developers can add their own extensions",
-    "central_control": "the text says one organisation must own or control the data",
 }
 
 # Example used in the attribute and signal prompts
@@ -43,8 +41,6 @@ EXAMPLE_SIGNALS = {
     "small_team": True,
     "independent_teams": False,
     "many_legacy_systems": False,
-    "third_party_plugins": False,
-    "central_control": True,
 }
 
 

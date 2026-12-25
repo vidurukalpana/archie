@@ -16,9 +16,9 @@ def broken_copy(tmp_path, filename, old, new):
 
 def test_real_files_load():
     knowledge = load_knowledge()
-    assert len(knowledge.styles) == 10
+    assert len(knowledge.styles) == 5
     assert len(knowledge.tactics) == 27
-    assert len(knowledge.signals) == 8
+    assert len(knowledge.signals) == 6
 
 
 def test_rating_out_of_range_is_rejected(tmp_path):
@@ -28,14 +28,14 @@ def test_rating_out_of_range_is_rejected(tmp_path):
 
 
 def test_duplicate_id_is_rejected(tmp_path):
-    directory = broken_copy(tmp_path, "styles.yaml", "id: modular_monolith", "id: layered")
+    directory = broken_copy(tmp_path, "styles.yaml", "id: microservices", "id: layered")
     with pytest.raises(KnowledgeError, match="duplicate id"):
         load_knowledge(directory)
 
 
 def test_signal_with_unknown_style_is_rejected(tmp_path):
-    directory = broken_copy(tmp_path, "signals.yaml", "microkernel: 1.5", "plugin_style: 1.5")
-    with pytest.raises(KnowledgeError, match="unknown style 'plugin_style'"):
+    directory = broken_copy(tmp_path, "signals.yaml", "soa: 1.5", "unknown_style: 1.5")
+    with pytest.raises(KnowledgeError, match="unknown style 'unknown_style'"):
         load_knowledge(directory)
 
 

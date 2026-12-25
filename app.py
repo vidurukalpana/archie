@@ -45,14 +45,11 @@ QUALITY_HELP = {
 SIGNAL_LABELS = {
     "request_response": "Users send requests and wait for replies",
     "small_team": "One small team builds it",
-    "central_control": "One organisation controls the data",
     "event_stream": "Events or sensor data arrive all the time",
     "scheduled_batch": "Work runs in scheduled batches",
     "independent_teams": "Several teams release separately",
     "many_legacy_systems": "It connects many existing systems",
-    "third_party_plugins": "Other people can add plug-ins",
 }
-SHORT_RANKING = 6
 NOT_AVAILABLE = "Not available: the model did not give a valid reply."
 INPUT_KEYS = (
     "requirements",
@@ -342,11 +339,9 @@ def show_points(recommendation: Recommendation) -> None:
 
 def show_ranking(ranking: Ranking) -> None:
     st.html(section_title("How the styles compare"))
-    show_all = st.session_state.get("show_all", False)
-    styles = ranking.styles if show_all else ranking.styles[:SHORT_RANKING]
     best = max(style.score for style in ranking.styles)
     bars = ""
-    for index, style in enumerate(styles):
+    for index, style in enumerate(ranking.styles):
         # Scores can be negative
         width = max(style.score, 0) / best * 100 if best > 0 else 0
         bars += (
@@ -355,11 +350,6 @@ def show_ranking(ranking: Ranking) -> None:
             f'<div class="bar-track"><div style="width: {width:.0f}%"></div></div></div>'
         )
     st.html(f'<div class="bars">{bars}</div>')
-    st.button(
-        "Show fewer styles" if show_all else f"Show all {len(ranking.styles)} styles",
-        type="tertiary",
-        on_click=lambda: st.session_state.update(show_all=not show_all),
-    )
     with st.expander("How each score was calculated"):
         st.markdown(
             "**Score = weighted average of the style's ratings + adjustments.** "

@@ -13,7 +13,7 @@ from tests.fake_provider import FakeProvider, recommend_replies
 
 REQUIREMENTS = "Students sit online exams."
 EXAM_SIGNALS = SignalAnalysis(
-    **{name: name in ("request_response", "small_team", "central_control") for name in SIGNALS}
+    **{name: name in ("request_response", "small_team") for name in SIGNALS}
 )
 
 
@@ -35,11 +35,11 @@ def test_normal_run():
 def test_weights_edited_by_user_change_the_winner():
     weights = AttributeAnalysis(
         performance=0, scalability=0, availability=0, security=0,
-        modifiability=5, testability=3, interoperability=0, simplicity=3,
+        modifiability=4, testability=0, interoperability=5, simplicity=0,
     )
-    signals = SignalAnalysis(**{name: name == "third_party_plugins" for name in SIGNALS})
+    signals = SignalAnalysis(**{name: name == "many_legacy_systems" for name in SIGNALS})
     result = recommend(REQUIREMENTS, weights, signals, FakeProvider(recommend_replies()), load_knowledge())
-    assert result.ranking.styles[0].style_id == "microkernel"
+    assert result.ranking.styles[0].style_id == "soa"
 
 
 def test_failed_explanation_keeps_the_rest():
