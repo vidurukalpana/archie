@@ -43,10 +43,10 @@ def to_graphviz(design: Design) -> str:
     nodes, edges = _clean(design)
     lines = [
         "digraph design {",
-        "  rankdir=LR;",
-        '  node [shape=box, style="rounded,filled", fillcolor="#EEF3FC", color="#1F4FD8", '
-        'fontname="Helvetica"];',
-        '  edge [color="#1F4FD8", fontname="Helvetica", fontsize=10];',
+        "  rankdir=TB;",
+        '  node [shape=box, style="rounded,filled", fillcolor="#E9F5ED", color="#B9D3C3", '
+        'fontcolor="#15251C", fontname="Arial", margin="0.25,0.15"];',
+        '  edge [color="#1B6B43", fontcolor="#56665C", fontname="Arial", fontsize=11];',
     ]
     for node_id, label in nodes.values():
         lines.append(f"  {node_id} [label={quote(label)}];")
