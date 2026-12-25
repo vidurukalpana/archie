@@ -7,7 +7,7 @@ from archie.llm import OllamaProvider
 def test_real_config_loads():
     config = load_config()
     assert config.provider == "ollama"
-    assert config.model == "llama3.2:1b"
+    assert config.model == "llama3.2:3b"
 
 
 def test_real_config_gives_ollama_provider():

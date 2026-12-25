@@ -16,3 +16,6 @@ __pycache__/
 # Exported results (keep the folder only)
 outputs/*
 !outputs/.gitkeep
+
+# Test evidence (kept on this computer only)
+/docs/evidence/

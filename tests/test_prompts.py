@@ -25,24 +25,22 @@ def test_signal_prompts_contain_requirements_and_all_signals():
         assert name in system
 
 
-def test_winner_prompts_contain_requirements_style_and_tactics():
-    knowledge = load_knowledge()
-    style = knowledge.styles[0]
-    tactics = knowledge.tactics_for(["security"])
-    system, user = winner_prompts(REQUIREMENTS, ["security"], style, tactics)
-    assert REQUIREMENTS in user
+def test_winner_prompts_contain_requirements_reasons_and_weaknesses():
+    style = load_knowledge().styles[0]
+    system, user = winner_prompts(REQUIREMENTS, ["Security is important."], style)
+    assert REQUIREMENTS in user and "Security is important." in user
     assert style.name in system
-    for tactic in tactics:
-        assert tactic.name in system
+    for weakness in style.weaknesses:
+        assert weakness in system
 
 
-def test_runner_up_prompts_contain_both_styles_and_scores():
+def test_runner_up_prompts_contain_both_styles_and_reasons():
     knowledge = load_knowledge()
     winner, runner_up = knowledge.styles[0], knowledge.styles[1]
-    system, user = runner_up_prompts(REQUIREMENTS, winner, 5.05, runner_up, 4.9)
-    assert REQUIREMENTS in user
-    assert winner.name in system and runner_up.name in system
-    assert "5.05" in system and "4.90" in system
+    system, user = runner_up_prompts(winner, runner_up, ["It is simpler."])
+    assert runner_up.id in system
+    assert winner.name in user and runner_up.name in user
+    assert "It is simpler." in user
 
 
 def test_design_prompts_contain_requirements_style_and_typical_components():

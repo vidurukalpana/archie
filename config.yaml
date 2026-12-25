@@ -1,5 +1,5 @@
 provider: ollama            # the only provider for now
-model: llama3.2:1b
+model: llama3.2:3b
 temperature: 0.2
 ollama:
   num_ctx: 4096

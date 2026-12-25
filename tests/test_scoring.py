@@ -1,7 +1,7 @@
 import pytest
 
 from archie.knowledge import load_knowledge
-from archie.scoring import StyleScore, apply_close_call, rank_styles
+from archie.scoring import StyleScore, apply_close_call, rank_styles, reasons_behind, reasons_for
 
 EXAM_WEIGHTS = {"availability": 5, "security": 5, "scalability": 4, "performance": 3, "simplicity": 3}
 EXAM_SIGNALS = {"request_response": True, "small_team": True, "central_control": True}
@@ -43,3 +43,27 @@ def test_difference_above_limit_is_not_close_call():
     ranking = apply_close_call([style("complex", 5.0, 2), style("simple", 4.7, 4)])
     assert not ranking.close_call
     assert ranking.styles[0].style_id == "complex"
+
+
+def test_reasons_behind_name_the_signal_that_decided():
+    knowledge = load_knowledge()
+    weights = {"security": 5, "testability": 4, "simplicity": 4, "availability": 2}
+    signals = {"scheduled_batch": True, "small_team": True, "central_control": True}
+    batch, layered = rank_styles(weights, signals, knowledge).styles[:2]
+    assert reasons_behind(batch, layered, weights, knowledge)[0].startswith("Work runs in scheduled batches")
+
+
+def test_reasons_behind_a_close_call_give_simplicity_only():
+    knowledge = load_knowledge()
+    layered, monolith = rank_styles(EXAM_WEIGHTS, EXAM_SIGNALS, knowledge).styles[:2]
+    reasons = reasons_behind(layered, monolith, EXAM_WEIGHTS, knowledge)
+    assert len(reasons) == 1 and "simpler" in reasons[0]
+
+
+def test_reasons_for_winner_use_true_signals_and_strong_ratings():
+    knowledge = load_knowledge()
+    layered = rank_styles(EXAM_WEIGHTS, EXAM_SIGNALS, knowledge).styles[0]
+    reasons = reasons_for(layered, EXAM_WEIGHTS, knowledge)
+    assert len(reasons) == 3
+    assert "Users send requests" in reasons[0] and "small development team" in reasons[1]
+    assert reasons[2].startswith("Security")  # weight 5, rated 4; availability is only rated 3

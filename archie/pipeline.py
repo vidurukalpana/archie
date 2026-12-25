@@ -27,7 +27,7 @@ from archie.prompts import (
     signal_prompts,
     winner_prompts,
 )
-from archie.scoring import Ranking, rank_styles
+from archie.scoring import Ranking, rank_styles, reasons_behind, reasons_for
 
 T = TypeVar("T")
 
@@ -92,7 +92,11 @@ def recommend(
     justification = _run_step(
         "justification",
         lambda: provider.generate(
-            *winner_prompts(requirements, top, winner_style, knowledge.tactics_for(top)),
+            *winner_prompts(
+                requirements,
+                reasons_for(winner, weights.model_dump(), knowledge),
+                winner_style,
+            ),
             Justification,
         ),
         errors,
@@ -105,11 +109,9 @@ def recommend(
             f"runner-up {runner_up.name}",
             lambda: provider.generate(
                 *runner_up_prompts(
-                    requirements,
                     winner_style,
-                    winner.score,
                     styles[runner_up.style_id],
-                    runner_up.score,
+                    reasons_behind(winner, runner_up, weights.model_dump(), knowledge),
                 ),
                 RunnerUpExplanation,
             ),

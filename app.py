@@ -1,5 +1,6 @@
 """Archie: Streamlit user interface. All logic lives in the archie/ package."""
 
+import time
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -44,7 +45,6 @@ SIGNAL_LABELS = {
     "third_party_plugins": "Other people can add plug-ins",
 }
 SHORT_RANKING = 6
-MAX_POINTS = 4  # the prompt asks for 2 to 4; the report keeps any extra ones
 NOT_AVAILABLE = "Not available: the model did not give a valid reply."
 LOGO = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E"
@@ -112,6 +112,9 @@ STYLE = """
 .stButton button:focus-visible, .stDownloadButton button:focus-visible {
     outline: 3px solid #8CCBA6; outline-offset: 2px;
 }
+
+/* Keeps room for the loading text, which appears a moment after the scroll */
+.st-key-status { min-height: 64px; scroll-margin-bottom: 24px; }
 
 /* Step 1 */
 .st-key-requirements label p { font-size: 15px; font-weight: 600; }
@@ -250,7 +253,19 @@ def scroll_to_top(step: int) -> None:
     """Without this, a new step opens at the scroll position of the previous one."""
     st.html(
         f"<script>/* step {step} */ "
-        "document.querySelector('[data-testid=\"stMain\"]').scrollTo(0, 0);</script>",
+        "[0, 200].forEach(delay => setTimeout(() => "
+        "document.querySelector('[data-testid=\"stMain\"]').scrollTo(0, 0), delay));</script>",
+        unsafe_allow_javascript=True,
+    )
+
+
+def scroll_to_status() -> None:
+    """Bring the loading text or message below a button into view, if it is off screen."""
+    st.html(
+        # The changing number makes the browser run the script again on every click
+        f"<script>/* {time.time_ns()} */ setTimeout(() => "
+        "document.querySelector('.st-key-status')?.scrollIntoView("
+        "{behavior: 'smooth', block: 'nearest'}), 150);</script>",
         unsafe_allow_javascript=True,
     )
 
@@ -303,7 +318,7 @@ def run_analysis(provider) -> None:
 
 def run_recommendation(provider, knowledge: KnowledgeBase) -> None:
     text, weights, signals = current_inputs()
-    with st.spinner("Ranking styles and writing the explanation... this takes about 10 seconds."):
+    with st.spinner("Ranking styles and writing the explanation... this takes about 15 seconds."):
         try:
             recommendation = recommend(text, weights, signals, provider, knowledge)
         except ScoringError:
@@ -345,7 +360,10 @@ def show_requirements(provider) -> None:
             '<span class="note">Next, you can check what Archie understood.</span>', width="content"
         )
     if clicked:
-        run_analysis(provider)
+        with st.container(key="status"):
+            scroll_to_status()
+            run_analysis(provider)
+            scroll_to_status()
 
 
 def show_review(provider, knowledge: KnowledgeBase) -> None:
@@ -384,7 +402,10 @@ def show_review(provider, knowledge: KnowledgeBase) -> None:
         clicked = st.button("Recommend an architecture", type="primary")
         st.button("Edit requirements", type="tertiary", on_click=go_to, args=(1,))
     if clicked:
-        run_recommendation(provider, knowledge)
+        with st.container(key="status"):
+            scroll_to_status()
+            run_recommendation(provider, knowledge)
+            scroll_to_status()
 
 
 def close_call_text(ranking: Ranking) -> str:
@@ -425,7 +446,7 @@ def show_points(recommendation: Recommendation) -> None:
     ]
     html = ""
     for title, points in groups:
-        items = "".join(f"<li>{escape(point)}</li>" for point in points[:MAX_POINTS])
+        items = "".join(f"<li>{escape(point)}</li>" for point in points)
         html += f"<div>{section_title(title)}<ul>{items}</ul></div>"
     st.html(f'<div class="points">{html}</div>')
 

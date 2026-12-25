@@ -81,10 +81,13 @@ class SignalAnalysis(StrictModel):
     central_control: bool
 
 
+MAX_POINTS = 3
+
+
 class Justification(StrictModel):
-    reasons: list[str] = Field(min_length=1)
-    trade_offs: list[str] = Field(min_length=1)
-    risks: list[str] = Field(min_length=1)
+    reasons: list[str] = Field(min_length=1, max_length=MAX_POINTS)
+    trade_offs: list[str] = Field(min_length=1, max_length=MAX_POINTS)
+    risks: list[str] = Field(min_length=1, max_length=MAX_POINTS)
 
 
 class RunnerUpExplanation(StrictModel):
