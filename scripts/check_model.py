@@ -1,4 +1,4 @@
-"""Checks the Analyse prompts on the three example files.
+"""Checks the Analyse prompts on the example files.
 
 Run: python -m scripts.check_model [--model llama3.2:3b] [--label v2]
 """
@@ -15,8 +15,8 @@ from backend.models import SignalAnalysis, TopAttributes
 from backend.prompts import attribute_prompts, signal_prompts
 
 RUNS_PER_CASE = 5
-VALID_LIMIT = 14
-CORRECT_LIMIT = 12
+VALID_LIMIT = 23
+CORRECT_LIMIT = 20
 # Maximum number of attributes that may share the top weight
 MAX_SHARED_TOP = 3
 
@@ -24,6 +24,8 @@ CASES = {
     "online_exam": {"main_signal": "request_response", "top": {"availability", "security"}},
     "iot_monitoring": {"main_signal": "event_stream", "top": {"scalability", "performance"}},
     "payroll": {"main_signal": "scheduled_batch", "top": {"security"}},
+    "video_processing": {"main_signal": "processing_steps", "top": {"modifiability", "performance"}},
+    "file_sharing": {"main_signal": "no_central_server", "top": {"availability", "scalability"}},
 }
 
 EVIDENCE_DIR = Path("docs/evidence")

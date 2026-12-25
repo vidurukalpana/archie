@@ -1,0 +1,9 @@
+Our online learning company receives about 300 lecture videos from teachers every day. Each video must be prepared before students can watch it.
+
+Every video goes through the same steps, one after another. First the file is checked, then the sound is cleaned, the video is compressed, subtitles are added and a preview image is created. The output of one step is the input of the next step.
+
+We often change the steps. Next year we want to add translation and replace the subtitle tool, and this should not affect the other steps.
+
+Videos are large, so several of them must be processed quickly at the same time. It must also be easy to test each step alone and to find the step that caused a problem.
+
+Teachers do not wait on screen while a video is processed. They get an email when it is ready.

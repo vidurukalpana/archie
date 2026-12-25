@@ -46,6 +46,18 @@ CASES = [
         ["request_response", "many_legacy_systems"],
         "soa",
     ),
+    (
+        "video_processing",
+        {"modifiability": 5, "performance": 4, "testability": 3},
+        ["processing_steps", "small_team"],
+        "pipe_and_filter",
+    ),
+    (
+        "file_sharing",
+        {"availability": 5, "scalability": 4, "performance": 3},
+        ["no_central_server"],
+        "peer_to_peer",
+    ),
 ]
 
 
@@ -119,6 +131,12 @@ def test_reasons_for_winner_use_true_signals_and_strong_ratings():
 def test_expected_winner(weights, signals, expected_winner):
     ranking = rank_styles(weights, dict.fromkeys(signals, True), load_knowledge())
     assert ranking.styles[0].style_id == expected_winner
+
+
+def test_peer_to_peer_needs_the_no_central_server_signal():
+    weights = {"availability": 5, "scalability": 5}
+    ranking = rank_styles(weights, {}, load_knowledge())
+    assert "peer_to_peer" not in [s.style_id for s in ranking.styles[:2]]
 
 
 def test_all_zero_weights_raise_error():

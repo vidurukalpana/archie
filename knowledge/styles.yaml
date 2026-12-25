@@ -186,3 +186,73 @@ styles:
       - Files or database for results
     sources:
       - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (batch-sequential style)"
+
+  - id: pipe_and_filter
+    name: Pipe-and-filter
+    summary: Data flows through a chain of independent steps (filters) connected by pipes, where each step transforms the data and passes it on.
+    ratings:
+      performance: 4
+      scalability: 4
+      availability: 3
+      security: 3
+      modifiability: 4
+      testability: 4
+      interoperability: 3
+      simplicity: 3
+    use_when:
+      - Data goes through a fixed series of processing steps
+      - Steps should be reusable or reordered
+      - Steps can run in parallel on a stream of data
+    avoid_when:
+      - Users interact with the system and wait for answers
+      - Steps need to share a lot of state
+    strengths:
+      - Each step is simple and can be tested alone
+      - Steps can be reused, replaced or reordered
+      - Steps can run in parallel
+    weaknesses:
+      - Not suited to interactive use
+      - Converting data between steps adds overhead
+      - Error handling across the whole chain is hard
+    typical_components:
+      - Data source
+      - Processing filters
+      - Pipes or queues between filters
+      - Data sink
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (pipe-and-filter pattern)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (pipe-and-filter style)"
+      - https://learn.microsoft.com/en-us/azure/architecture/patterns/pipes-and-filters
+
+  - id: peer_to_peer
+    name: Peer-to-peer
+    summary: Every node is equal and can act as both client and server, sharing resources directly with other nodes without a central server.
+    ratings:
+      performance: 2
+      scalability: 4
+      availability: 4
+      security: 1
+      modifiability: 2
+      testability: 1
+      interoperability: 2
+      simplicity: 2
+    use_when:
+      - Many users share files or computing power directly
+      - The system must work without any central server
+    avoid_when:
+      - One organisation must control the data
+      - Strong security and access control are needed
+    strengths:
+      - No single point of failure
+      - Capacity grows as more peers join
+    weaknesses:
+      - Hard to secure and to control who sees what
+      - Hard to test, monitor and update all peers
+      - Data may be inconsistent between peers
+    typical_components:
+      - Peer nodes
+      - Peer discovery
+      - Shared data store on each peer
+    sources:
+      - Bass, Clements and Kazman, Software Architecture in Practice, 3rd ed. (peer-to-peer pattern)
+      - "Taylor, Medvidovic and Dashofy, Software Architecture: Foundations, Theory, and Practice (peer-to-peer style)"

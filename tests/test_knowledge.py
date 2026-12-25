@@ -16,9 +16,9 @@ def broken_copy(tmp_path, filename, old, new):
 
 def test_real_files_load():
     knowledge = load_knowledge()
-    assert len(knowledge.styles) == 5
+    assert len(knowledge.styles) == 7
     assert len(knowledge.tactics) == 27
-    assert len(knowledge.signals) == 6
+    assert len(knowledge.signals) == 8
 
 
 def test_rating_out_of_range_is_rejected(tmp_path):

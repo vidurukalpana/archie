@@ -7,12 +7,14 @@ signals:
     adjustments:
       layered: 1
       microservices: 0.5
+      pipe_and_filter: -1
       batch_sequential: -2
 
   - id: event_stream
     meaning: Continuous flow of events or sensor data
     adjustments:
       event_driven: 1.5
+      pipe_and_filter: 0.5
       layered: -1
       batch_sequential: -2
 
@@ -40,3 +42,18 @@ signals:
     adjustments:
       soa: 1.5
       event_driven: 0.5
+
+  - id: processing_steps
+    meaning: Data passes through several processing steps
+    adjustments:
+      pipe_and_filter: 1.5
+      batch_sequential: 0.5
+
+  - id: no_central_server
+    meaning: The system must work without a central server
+    adjustments:
+      peer_to_peer: 2
+      microservices: -1
+      event_driven: -1.5
+      layered: -1.5
+      soa: -1.5
