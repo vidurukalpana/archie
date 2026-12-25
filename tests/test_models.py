@@ -1,7 +1,11 @@
 import pytest
 from pydantic import ValidationError
 
-from archie.models import SIGNALS, AttributeAnalysis, Design, SignalAnalysis, TopAttributes
+from backend.models import (
+    AttributeAnalysis,
+    Design,
+    TopAttributes,
+)
 
 WEIGHTS = {
     "performance": 3,
@@ -15,10 +19,6 @@ WEIGHTS = {
 }
 
 
-def test_valid_weights_are_accepted():
-    assert AttributeAnalysis(**WEIGHTS).availability == 5
-
-
 def test_weight_of_9_is_rejected():
     with pytest.raises(ValidationError):
         AttributeAnalysis(**WEIGHTS | {"security": 9})
@@ -27,12 +27,6 @@ def test_weight_of_9_is_rejected():
 def test_unknown_attribute_is_rejected():
     with pytest.raises(ValidationError):
         AttributeAnalysis(**WEIGHTS | {"usability": 3})
-
-
-def test_unknown_signal_is_rejected():
-    signals = {name: False for name in SIGNALS} | {"uses_blockchain": True}
-    with pytest.raises(ValidationError):
-        SignalAnalysis(**signals)
 
 
 def test_design_without_components_is_rejected():

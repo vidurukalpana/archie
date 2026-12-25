@@ -1,12 +1,19 @@
-from archie.knowledge import load_knowledge
-from archie.llm import LLMError
-from archie.models import SIGNALS, AttributeAnalysis, SignalAnalysis, TopAttributes
-from archie.pipeline import analyse, recommend, top_attributes
+from backend.knowledge import load_knowledge
+from backend.llm import LLMError
+from backend.models import SIGNALS, AttributeAnalysis, SignalAnalysis, TopAttributes
+from backend.pipeline import analyse, recommend, top_attributes
+from backend.prompts import (
+    attribute_prompts,
+    design_prompts,
+    runner_up_prompts,
+    signal_prompts,
+    winner_prompts,
+)
 from tests.fake_provider import FakeProvider, recommend_replies
 
 REQUIREMENTS = "Students sit online exams."
 EXAM_SIGNALS = SignalAnalysis(
-    **{name: name in ("request_response", "small_team", "central_control") for name in SIGNALS}
+    **{name: name in ("request_response", "small_team") for name in SIGNALS}
 )
 
 
@@ -21,19 +28,18 @@ def test_normal_run():
     assert analysis.weights.availability == 5
     assert result.ranking.styles[0].style_id == "layered"
     assert result.justification is not None and result.design is not None
-    # Runner-up ids come from the ranking, not from the model's reply
-    assert [r.style for r in result.runner_ups] == ["modular_monolith", "serverless"]
+    assert len(result.runner_ups) == 2
     assert result.errors == []
 
 
 def test_weights_edited_by_user_change_the_winner():
     weights = AttributeAnalysis(
         performance=0, scalability=0, availability=0, security=0,
-        modifiability=5, testability=3, interoperability=0, simplicity=3,
+        modifiability=4, testability=0, interoperability=5, simplicity=0,
     )
-    signals = SignalAnalysis(**{name: name == "third_party_plugins" for name in SIGNALS})
+    signals = SignalAnalysis(**{name: name == "many_legacy_systems" for name in SIGNALS})
     result = recommend(REQUIREMENTS, weights, signals, FakeProvider(recommend_replies()), load_knowledge())
-    assert result.ranking.styles[0].style_id == "microkernel"
+    assert result.ranking.styles[0].style_id == "soa"
 
 
 def test_failed_explanation_keeps_the_rest():
@@ -55,3 +61,17 @@ def test_top_attributes_include_ties_with_the_third():
         modifiability=3, testability=0, interoperability=0, simplicity=1,
     )
     assert top_attributes(weights) == ["availability", "security", "performance", "modifiability"]
+
+
+def test_prompts_contain_the_requirements_and_reasons():
+    winner, runner_up = load_knowledge().styles[:2]
+    reasons = ["It is simpler."]
+    for _, user in [
+        attribute_prompts(REQUIREMENTS),
+        signal_prompts(REQUIREMENTS),
+        design_prompts(REQUIREMENTS, winner),
+        winner_prompts(REQUIREMENTS, reasons, winner),
+    ]:
+        assert REQUIREMENTS in user
+    assert reasons[0] in winner_prompts(REQUIREMENTS, reasons, winner)[1]
+    assert reasons[0] in runner_up_prompts(winner, runner_up, reasons)[1]

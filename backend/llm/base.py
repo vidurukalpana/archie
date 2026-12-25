@@ -1,4 +1,4 @@
-"""Interface for all LLM providers. New providers subclass LLMProvider."""
+"""Interface for LLM providers."""
 
 from abc import ABC, abstractmethod
 from typing import TypeVar
@@ -9,7 +9,7 @@ ReplyModel = TypeVar("ReplyModel", bound=BaseModel)
 
 
 class LLMError(Exception):
-    """Model unreachable or no valid reply. The message is shown to the user."""
+    """Model unreachable or invalid reply."""
 
 
 class NotRunningError(LLMError):

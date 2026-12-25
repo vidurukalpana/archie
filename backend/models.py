@@ -1,10 +1,9 @@
-"""Pydantic models for LLM replies. Kept flat so a small model can follow them."""
+"""Pydantic models for LLM replies."""
 
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-# The 8 quality attributes from guide section 5.1.
 ATTRIBUTES = (
     "performance",
     "scalability",
@@ -16,7 +15,6 @@ ATTRIBUTES = (
     "simplicity",
 )
 
-# The 8 signals from guide section 5.2.
 SIGNALS = (
     "request_response",
     "event_stream",
@@ -24,8 +22,6 @@ SIGNALS = (
     "small_team",
     "independent_teams",
     "many_legacy_systems",
-    "third_party_plugins",
-    "central_control",
 )
 
 
@@ -77,17 +73,19 @@ class SignalAnalysis(StrictModel):
     small_team: bool
     independent_teams: bool
     many_legacy_systems: bool
-    third_party_plugins: bool
-    central_control: bool
+
+
+MAX_POINTS = 3
 
 
 class Justification(StrictModel):
-    reasons: list[str] = Field(min_length=1)
-    trade_offs: list[str] = Field(min_length=1)
-    risks: list[str] = Field(min_length=1)
+    reasons: list[str] = Field(min_length=1, max_length=MAX_POINTS)
+    trade_offs: list[str] = Field(min_length=1, max_length=MAX_POINTS)
+    risks: list[str] = Field(min_length=1, max_length=MAX_POINTS)
 
 
 class RunnerUpExplanation(StrictModel):
+    # Not displayed; improves the accuracy of the explanation
     style: str = Field(min_length=1)
     why_not_chosen: str = Field(min_length=1)
 

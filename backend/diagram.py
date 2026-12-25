@@ -1,23 +1,27 @@
-"""Turns a Design into diagram text: Graphviz for the app, Mermaid for the export.
+"""Converts a Design to Graphviz (app) and Mermaid (report)."""
 
-Both are built from the same cleaned data, so they always show the same diagram.
-"""
-
-from archie.models import Design
+from backend.models import Component, Design
 
 
 def _key(name: str) -> str:
-    """Matches names that differ only in case or spaces, e.g. 'Exam server '."""
+    """Normalise case and whitespace."""
     return " ".join(name.lower().split())
+
+
+def unique_components(design: Design) -> list[Component]:
+    """Return the components without duplicate names."""
+    unique = {}
+    for component in design.components:
+        unique.setdefault(_key(component.name), component)
+    return list(unique.values())
 
 
 def _clean(design: Design) -> tuple[dict[str, tuple[str, str]], list[tuple[str, str, str]]]:
     """Return {name key: (node id, label)} and drawable (source id, target id, label)."""
-    nodes = {}
-    for component in design.components:
-        key = _key(component.name)
-        if key not in nodes:
-            nodes[key] = (f"c{len(nodes) + 1}", component.name.strip())
+    nodes = {
+        _key(component.name): (f"c{number}", component.name.strip())
+        for number, component in enumerate(unique_components(design), start=1)
+    }
 
     edges = []
     seen = set()
@@ -43,10 +47,10 @@ def to_graphviz(design: Design) -> str:
     nodes, edges = _clean(design)
     lines = [
         "digraph design {",
-        "  rankdir=LR;",
-        '  node [shape=box, style="rounded,filled", fillcolor="#EEF3FC", color="#1F4FD8", '
-        'fontname="Helvetica"];',
-        '  edge [color="#1F4FD8", fontname="Helvetica", fontsize=10];',
+        "  rankdir=TB;",
+        '  node [shape=box, style="rounded,filled", fillcolor="#E9F5ED", color="#B9D3C3", '
+        'fontcolor="#15251C", fontname="Arial", margin="0.25,0.15"];',
+        '  edge [color="#1B6B43", fontcolor="#56665C", fontname="Arial", fontsize=11];',
     ]
     for node_id, label in nodes.values():
         lines.append(f"  {node_id} [label={quote(label)}];")

@@ -1,9 +1,9 @@
-"""Prompts sent to the LLM. Each function returns (system_prompt, user_prompt)."""
+"""LLM prompts. Each function returns (system_prompt, user_prompt)."""
 
 import json
 
-from archie.knowledge import Style, Tactic
-from archie.models import ATTRIBUTES, SIGNALS
+from backend.knowledge import Style
+from backend.models import ATTRIBUTES, SIGNALS
 
 ATTRIBUTE_MEANINGS = {
     "performance": "responds fast and handles work quickly",
@@ -23,11 +23,9 @@ SIGNAL_MEANINGS = {
     "small_team": "the text says the development or IT team is small",
     "independent_teams": "the text says several separate teams build and release their own parts",
     "many_legacy_systems": "the text says it must connect to many existing systems",
-    "third_party_plugins": "the text says outside developers can add their own extensions",
-    "central_control": "the text says one organisation must own or control the data",
 }
 
-# Shared example; deliberately not one of the test cases
+# Example used in the attribute and signal prompts
 EXAMPLE_REQUIREMENTS = (
     "A town library wants a website where members search for books and reserve "
     "them. Pages should open quickly. Member details must be kept private. "
@@ -43,8 +41,6 @@ EXAMPLE_SIGNALS = {
     "small_team": True,
     "independent_teams": False,
     "many_legacy_systems": False,
-    "third_party_plugins": False,
-    "central_control": True,
 }
 
 
@@ -97,94 +93,53 @@ Decide true or false for each statement."""
     return system, user
 
 
-# About a library, so its sentences cannot be reused for another system
-EXAMPLE_JUSTIFICATION = {
-    "reasons": ["Members searching for books and reserving them are simple requests that fit a layered website."],
-    "trade_offs": ["Adding a mobile app for members later means changing every layer of the library site."],
-    "risks": ["If the single library server fails, members cannot reserve books until it is fixed."],
-}
-
-
 def _bullets(items: list[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-def _style_facts(style: Style) -> str:
-    return f"""{style.name}: {style.summary}
-Use when:
-{_bullets(style.use_when)}
-Avoid when:
-{_bullets(style.avoid_when)}
+def winner_prompts(requirements: str, reasons: list[str], style: Style) -> tuple[str, str]:
+    system = f"""You explain to the user why the {style.name} architecture style was chosen for their system.
+A scoring method has already chosen it and worked out the reasons.
+
+{style.name}: {style.summary}
 Strengths:
 {_bullets(style.strengths)}
 Weaknesses:
-{_bullets(style.weaknesses)}"""
+{_bullets(style.weaknesses)}
 
-
-def winner_prompts(
-    requirements: str, top_attributes: list[str], style: Style, tactics: list[Tactic]
-) -> tuple[str, str]:
-    tactic_lines = _bullets(
-        [f"{t.name} ({t.attribute}): {t.description} Cost: {t.cost}" for t in tactics]
-    )
-    system = f"""You explain why a software architecture style was chosen for a system.
-The style has already been chosen by a scoring method. Do not suggest a different style.
-Use only the facts below. Refer to the user's requirements in every point.
-Write each point in your own words about this system: name something from the requirements,
-such as its users, its data or what it must do. Do not copy the style facts or the example.
-Give 2 to 4 short points in each list.
-
-Chosen style:
-{_style_facts(style)}
-
-Most important quality attributes: {", ".join(top_attributes)}
-
-Tactics that support these attributes:
-{tactic_lines}
-
-Reply only with JSON with the keys "reasons", "trade_offs" and "risks". Each is a list of short sentences.
-
-Example reply for a different system:
-{json.dumps(EXAMPLE_JUSTIFICATION)}"""
+Reply only with JSON with three lists of short sentences:
+- "reasons": one full sentence for each deciding fact, in the same order. Keep the meaning of the
+  fact and link it to the matching part of the requirements. Add no other reasons or benefits.
+- "trade_offs": 2 or 3 weaknesses of {style.name} and what each one means for this system.
+- "risks": 2 or 3 things that could go wrong for the users or the team because of those
+  weaknesses. Start each one with "If". Do not suggest solutions.
+Do not only repeat the requirements. Do not write about systems in general."""
 
     user = f"""Requirements:
 {requirements}
 
-Explain why {style.name} fits these requirements."""
+Facts that decided the choice:
+{_bullets(reasons)}"""
     return system, user
 
 
-def runner_up_prompts(
-    requirements: str,
-    winner: Style,
-    winner_score: float,
-    runner_up: Style,
-    runner_up_score: float,
-) -> tuple[str, str]:
-    example = {
-        "style": "microservices",
-        "why_not_chosen": "One developer cannot run many separate services for a small library site.",
-    }
-    system = f"""You explain why a software architecture style was not chosen for a system.
-A scoring method ranked {winner.name} (score {winner_score:.2f}) above {runner_up.name} (score {runner_up_score:.2f}).
-Use only the facts below. Refer to the user's requirements.
-
-Chosen style:
-{_style_facts(winner)}
-
-Style not chosen:
-{_style_facts(runner_up)}
+def runner_up_prompts(winner: Style, runner_up: Style, reasons: list[str]) -> tuple[str, str]:
+    """Requirements are excluded to prevent unsupported reasons."""
+    system = f"""You explain in simple words why one software architecture style was ranked below another.
+The reasons have already been worked out. Use only the reasons given.
+Do not add other reasons, facts or numbers.
+Write about what {winner.name} does better. Do not say what {runner_up.name} cannot do.
 
 Reply only with JSON with the keys "style" and "why_not_chosen".
-"style" must be "{runner_up.id}". "why_not_chosen" is one or two sentences.
+"style" must be "{runner_up.id}". "why_not_chosen" is one or two short sentences
+that start with "{winner.name} ranked higher because"."""
 
-Example reply for a different system:
-{json.dumps(example)}"""
+    user = f"""Chosen style: {winner.name}
+Style ranked below it: {runner_up.name}
+Reasons:
+{_bullets(reasons)}
 
-    user = f"""Requirements:
-{requirements}
-
-Explain why {runner_up.name} was not chosen."""
+Explain why {runner_up.name} was ranked below {winner.name}."""
     return system, user
 
 

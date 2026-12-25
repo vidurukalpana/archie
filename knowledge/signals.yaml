@@ -1,4 +1,4 @@
-# Signals: yes/no facts about the system (guide section 5.2).
+# Signals: yes/no facts about the system.
 # Each adjustment is added to the style's score when the signal is true.
 
 signals:
@@ -6,19 +6,13 @@ signals:
     meaning: Users send requests and wait for replies
     adjustments:
       layered: 1
-      modular_monolith: 1
       microservices: 0.5
-      serverless: 0.5
-      pipe_and_filter: -1
       batch_sequential: -2
 
   - id: event_stream
     meaning: Continuous flow of events or sensor data
     adjustments:
       event_driven: 1.5
-      pipe_and_filter: 0.5
-      serverless: 0.5
-      modular_monolith: -0.5
       layered: -1
       batch_sequential: -2
 
@@ -26,16 +20,13 @@ signals:
     meaning: Work runs in scheduled batches
     adjustments:
       batch_sequential: 1.5
-      pipe_and_filter: 1
       event_driven: -0.5
       microservices: -1
-      peer_to_peer: -1
 
   - id: small_team
     meaning: One small development team
     adjustments:
       layered: 0.5
-      modular_monolith: 0.5
       soa: -0.5
       microservices: -1
 
@@ -49,13 +40,3 @@ signals:
     adjustments:
       soa: 1.5
       event_driven: 0.5
-
-  - id: third_party_plugins
-    meaning: Others can add extensions
-    adjustments:
-      microkernel: 1.5
-
-  - id: central_control
-    meaning: One organisation must control the data
-    adjustments:
-      peer_to_peer: -2

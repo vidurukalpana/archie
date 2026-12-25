@@ -4,7 +4,7 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from archie.llm import LLMError, OllamaProvider
+from backend.llm import LLMError, OllamaProvider
 
 
 class Answer(BaseModel):
@@ -12,7 +12,7 @@ class Answer(BaseModel):
 
 
 def make_provider(replies: list[str | Exception]) -> OllamaProvider:
-    """Ollama provider whose network call returns the given replies in order."""
+    """Create a provider with fixed replies."""
     provider = OllamaProvider("llama3.2:1b", 0.2, 4096, "5m", num_predict=1024, timeout=120)
 
     def fake_chat(**kwargs):

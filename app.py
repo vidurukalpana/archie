@@ -1,117 +1,187 @@
-"""Archie: Streamlit user interface. All logic lives in the archie/ package."""
+"""Streamlit user interface."""
 
+import time
+from contextlib import contextmanager
 from datetime import datetime
+from html import escape
 from pathlib import Path
 
-import altair as alt
 import streamlit as st
 
-from archie.config import ConfigError, get_provider, load_config
-from archie.diagram import to_graphviz
-from archie.export import to_markdown
-from archie.knowledge import KnowledgeBase, KnowledgeError, load_knowledge
-from archie.llm import LLMError, ModelNotInstalledError, NotRunningError
-from archie.models import ATTRIBUTES, SIGNALS, AttributeAnalysis, Design, SignalAnalysis
-from archie.pipeline import Recommendation, analyse, recommend
-from archie.prompts import ATTRIBUTE_MEANINGS
-from archie.scoring import CLOSE_CALL_LIMIT, Ranking, ScoringError
+from backend.config import ConfigError, get_provider, load_config
+from backend.diagram import to_graphviz, unique_components
+from backend.export import to_markdown
+from backend.knowledge import KnowledgeBase, KnowledgeError, load_knowledge
+from backend.llm import LLMError, ModelNotInstalledError, NotRunningError
+from backend.models import (
+    ATTRIBUTES,
+    SIGNALS,
+    AttributeAnalysis,
+    Design,
+    SignalAnalysis,
+)
+from backend.pipeline import Recommendation, analyse, recommend
+from backend.scoring import CLOSE_CALL_LIMIT, Ranking, ScoringError
+from frontend.style import LOGO, STYLE
 
 EXAMPLES_DIR = Path(__file__).parent / "examples"
 EXAMPLES = {
-    "Online exams for 5,000 students": "online_exam.txt",
-    "IoT sensor monitoring": "iot_monitoring.txt",
-    "Monthly payroll": "payroll.txt",
+    "Online exams": "online_exam.txt",
+    "IoT monitoring": "iot_monitoring.txt",
+    "Payroll": "payroll.txt",
 }
-NO_EXAMPLE = "Write my own"
-NOT_AVAILABLE = "Not available: the model did not give a valid reply. Click **Recommend** to try again."
-BLUE = "#1F4FD8"
-LIGHT_BLUE = "#A9C1F5"
-DARK_TEXT = "#14213D"
+STEPS = ("Requirements", "Review", "Recommendation")
+WEIGHT_WORDS = ("Not needed", "Very low", "Low", "Medium", "High", "Very high")
+QUALITY_HELP = {
+    "performance": "It responds quickly",
+    "scalability": "It copes with many more users",
+    "availability": "The system stays up and data is safe",
+    "security": "Only the right people get access",
+    "modifiability": "It is easy to change later",
+    "testability": "It is easy to check that it works",
+    "interoperability": "It connects well with other systems",
+    "simplicity": "It is easy to build and run",
+}
+SIGNAL_LABELS = {
+    "request_response": "Users send requests and wait for replies",
+    "small_team": "One small team builds it",
+    "event_stream": "Events or sensor data arrive all the time",
+    "scheduled_batch": "Work runs in scheduled batches",
+    "independent_teams": "Several teams release separately",
+    "many_legacy_systems": "It connects many existing systems",
+}
+NOT_AVAILABLE = "Not available: the model did not give a valid reply."
+INPUT_KEYS = (
+    "requirements",
+    "example",
+    *(f"weight_{name}" for name in ATTRIBUTES),
+    *(f"signal_{name}" for name in SIGNALS),
+)
 
-# Page styling that the theme in .streamlit/config.toml cannot set
-STYLE = """
-<style>
-[data-testid="stMainBlockContainer"] { padding-top: 1.5rem; }
-.archie-hero {
-    background: linear-gradient(120deg, #1F4FD8 0%, #3B7BF6 100%);
-    border-radius: 16px; padding: 26px 34px; color: #FFFFFF;
-    display: flex; justify-content: space-between; align-items: center; gap: 24px;
-}
-.archie-hero h1 { color: #FFFFFF; margin: 0; padding: 0; font-size: 2.6rem; }
-.archie-hero .tagline { font-size: 1.15rem; font-weight: 600; margin: 2px 0 6px; }
-.archie-hero p { color: #E3EBFF; margin: 0; }
-.archie-steps { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-.archie-step {
-    background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 999px; padding: 4px 14px; font-size: 0.9rem;
-}
-.archie-model {
-    background: #FFFFFF; color: #1F4FD8; border-radius: 12px;
-    padding: 10px 16px; font-size: 0.9rem; white-space: nowrap;
-}
-</style>
-"""
-
-st.set_page_config(page_title="Archie", page_icon=":material/architecture:", layout="wide")
+st.set_page_config(page_title="Archie", page_icon=LOGO, layout="wide")
 
 
-# Loaded once and shared, because Streamlit reruns this file after every click
+# Cached across Streamlit reruns
 @st.cache_resource
 def get_services():
     config = load_config()
     return config, get_provider(config), load_knowledge()
 
 
-def show_hero(model: str) -> None:
-    st.html(
-        STYLE
-        + f"""
-<div class="archie-hero">
-  <div>
-    <h1>Archie</h1>
-    <div class="tagline">Your software architecture assistant</div>
-    <p>Describe your system in plain English. Archie suggests a suitable architecture,
-    explains why it was chosen and why the alternatives were not.</p>
-    <div class="archie-steps">
-      <span class="archie-step">1&nbsp; Describe your system</span>
-      <span class="archie-step">2&nbsp; Check what Archie found</span>
-      <span class="archie-step">3&nbsp; Get your recommendation</span>
-    </div>
-  </div>
-  <div class="archie-model">Runs locally<br><b>{model}</b> via Ollama</div>
-</div>
-"""
-    )
+def keep_inputs() -> None:
+    """Preserve the values of inputs that are not on the current step."""
+    st.session_state.setdefault("step", 1)
+    st.session_state.setdefault("requirements", "")
+    for key in INPUT_KEYS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
+def go_to(step: int) -> None:
+    st.session_state.step = step
+
+
+def start_again() -> None:
+    for key in (*INPUT_KEYS, "analysis", "analysed_text", "recommendation", "recommended_with"):
+        st.session_state.pop(key, None)
+    go_to(1)
 
 
 def load_example() -> None:
     choice = st.session_state.example
-    if choice != NO_EXAMPLE:
+    if choice:
         path = EXAMPLES_DIR / EXAMPLES[choice]
         st.session_state.requirements = path.read_text(encoding="utf-8").strip()
-    for key in ("analysis", "recommendation", "recommended_with"):
-        st.session_state.pop(key, None)
+
+
+def clear_example() -> None:
+    st.session_state.example = None
+
+
+def current_inputs() -> tuple[str, AttributeAnalysis, SignalAnalysis]:
+    weights = AttributeAnalysis(**{n: st.session_state[f"weight_{n}"] for n in ATTRIBUTES})
+    signals = SignalAnalysis(**{n: st.session_state[f"signal_{n}"] for n in SIGNALS})
+    return st.session_state.requirements.strip(), weights, signals
+
+
+def last_open_step() -> int:
+    """Return the last step whose results match the current inputs."""
+    if st.session_state.get("analysed_text") != st.session_state.requirements.strip():
+        return 1
+    if st.session_state.get("recommended_with") != current_inputs():
+        return 2
+    return 3
+
+
+def show_header() -> None:
+    current, last_open = st.session_state.step, last_open_step()
+    with st.container(
+        key="header", horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"
+    ):
+        st.html(f'<div class="brand"><img src="{LOGO}" alt="">Archie</div>', width="content")
+        with st.container(key="nav", horizontal=True, width="content"):
+            for step, name in enumerate(STEPS, start=1):
+                st.button(
+                    f"{step}\\. {name}",
+                    key=f"nav{step}_current" if step == current else f"nav{step}",
+                    type="tertiary",
+                    disabled=step > max(last_open, current),
+                    on_click=go_to,
+                    args=(step,),
+                )
+
+
+def scroll_to_top(step: int) -> None:
+    """Reset the scroll position when the step changes."""
+    st.html(
+        f"<script>/* step {step} */ "
+        "[0, 200].forEach(delay => setTimeout(() => "
+        "document.querySelector('[data-testid=\"stMain\"]').scrollTo(0, 0), delay));</script>",
+        unsafe_allow_javascript=True,
+    )
+
+
+def scroll_to_status() -> None:
+        st.html(
+        # Unique value forces the script to run on every click
+        f"<script>/* {time.time_ns()} */ setTimeout(() => "
+        "document.querySelector('.st-key-status')?.scrollIntoView("
+        "{behavior: 'smooth', block: 'nearest'}), 150);</script>",
+        unsafe_allow_javascript=True,
+    )
+
+
+@contextmanager
+def status_area():
+    """Container for loading text and messages, scrolled into view."""
+    with st.container(key="status"):
+        scroll_to_status()
+        yield
+        scroll_to_status()
+
+
+def show_intro(title: str, text: str) -> None:
+    st.html(f'<div class="intro"><h1>{title}</h1><p>{text}</p></div>')
+
+
+def section_title(text: str) -> str:
+    return f'<h2 class="section">{text}</h2>'
 
 
 def show_llm_error(error: LLMError) -> None:
     if isinstance(error, NotRunningError):
         st.error(
             "**Ollama is not running.** Start the Ollama app (or run `ollama serve` "
-            "in a terminal), then click **Analyse** again.",
-            icon=":material/power_off:",
+            "in a terminal), then click **Analyse requirements** again."
         )
     elif isinstance(error, ModelNotInstalledError):
         st.error(
             f"**The model `{error.model}` is not installed.** "
-            "Run this command in a terminal, then click **Analyse** again:",
-            icon=":material/download:",
+            "Run this command in a terminal, then click **Analyse requirements** again:"
         )
         st.code(f"ollama pull {error.model}", language="bash")
     else:
-        st.error(
-            f"**The model could not give a usable answer.** Please try again.\n\nDetails: {error}",
-            icon=":material/error:",
-        )
+        st.error(f"**The model could not give a usable answer.** Please try again.\n\nDetails: {error}")
 
 
 def run_analysis(provider) -> None:
@@ -126,190 +196,200 @@ def run_analysis(provider) -> None:
             show_llm_error(error)
             return
     st.session_state.analysis = analysis
-    # Fill the sliders and checkboxes with the model's answer
+    st.session_state.analysed_text = text
+    # Initial values of the sliders and checkboxes
     for name in ATTRIBUTES:
         st.session_state[f"weight_{name}"] = getattr(analysis.weights, name)
     for name in SIGNALS:
         st.session_state[f"signal_{name}"] = getattr(analysis.signals, name)
-    st.session_state.pop("recommendation", None)
+    go_to(2)
+    st.rerun()
 
 
-def current_inputs() -> tuple[str, AttributeAnalysis, SignalAnalysis]:
-    weights = AttributeAnalysis(**{n: st.session_state[f"weight_{n}"] for n in ATTRIBUTES})
-    signals = SignalAnalysis(**{n: st.session_state[f"signal_{n}"] for n in SIGNALS})
-    return st.session_state.requirements.strip(), weights, signals
-
-
-def run_recommendation(provider, knowledge) -> None:
+def run_recommendation(provider, knowledge: KnowledgeBase) -> None:
     text, weights, signals = current_inputs()
-    with st.spinner("Ranking styles and writing the explanation... this takes about 10 seconds."):
+    with st.spinner("Ranking styles and writing the explanation... this takes about 15 seconds."):
         try:
-            st.session_state.recommendation = recommend(text, weights, signals, provider, knowledge)
+            recommendation = recommend(text, weights, signals, provider, knowledge)
         except ScoringError:
-            st.warning(
-                "All sliders are at 0. Move at least one quality above 0, "
-                "then click **Recommend** again.",
-                icon=":material/tune:",
-            )
+            st.warning("Every quality is set to Not needed. Raise at least one, then try again.")
             return
+    st.session_state.recommendation = recommendation
     st.session_state.recommended_with = (text, weights, signals)
+    go_to(3)
+    st.rerun()
 
 
-def show_review(knowledge: KnowledgeBase) -> None:
-    analysis = st.session_state.analysis
-    st.subheader(":material/tune: 2. Check and adjust")
-    st.caption(
-        f"Archie read your requirements in {analysis.seconds:.1f} seconds. "
-        "A small model can make mistakes, so please check its answer and correct it."
+def show_requirements(provider) -> None:
+    show_intro(
+        "What do you want to build?",
+        "Describe your system in plain English. Archie will suggest an architecture "
+        "and explain why it fits.",
+    )
+    st.text_area(
+        "Your requirements",
+        key="requirements",
+        height=280,
+        on_change=clear_example,
+        placeholder="For example: who uses the system, how many users, what must never fail, "
+        "who builds it and where the data must be kept.",
+    )
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.html('<span class="note">Or try an example</span>', width="content")
+        st.pills(
+            "Examples",
+            list(EXAMPLES),
+            key="example",
+            on_change=load_example,
+            label_visibility="collapsed",
+            width="content",
+        )
+    with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+        clicked = st.button("Analyse requirements", type="primary")
+        st.html(
+            '<span class="note">Next, you can check what Archie understood.</span>', width="content"
+        )
+    if clicked:
+        with status_area():
+            run_analysis(provider)
+
+
+def show_review(provider, knowledge: KnowledgeBase) -> None:
+    show_intro(
+        "Did Archie understand you?",
+        "Check what matters most for your system and correct anything that looks wrong. "
+        "Your choices decide the ranking.",
     )
 
-    st.markdown("**How important is each quality?** &nbsp; :gray[0 = does not matter, 5 = critical]")
-    columns = st.columns(2, gap="large")
-    for index, name in enumerate(ATTRIBUTES):
-        columns[index % 2].slider(
-            name.capitalize(),
-            min_value=0,
-            max_value=5,
-            key=f"weight_{name}",
-            help=f"The system {ATTRIBUTE_MEANINGS[name]}.",
-        )
+    st.html(section_title("How important is each quality?"))
+    # Sorted by the original weights to keep the row order stable
+    first_weights = st.session_state.analysis.weights
+    names = sorted(ATTRIBUTES, key=lambda name: -getattr(first_weights, name))
+    for pair in zip(names[::2], names[1::2]):
+        for column, name in zip(st.columns(2, gap="large"), pair):
+            weight = st.session_state[f"weight_{name}"]
+            with column.container(gap=None):
+                st.html(
+                    f'<div class="quality"><span>{name.capitalize()}</span>'
+                    f'<span class="value{"" if weight else " off"}">{WEIGHT_WORDS[weight]}</span></div>'
+                    f'<div class="quality-help">{QUALITY_HELP[name]}</div>'
+                )
+                st.slider(
+                    name.capitalize(), 0, 5, key=f"weight_{name}", label_visibility="collapsed"
+                )
 
-    st.markdown("**Which facts are true for the system?** &nbsp; :gray[These move some styles up or down]")
-    columns = st.columns(2, gap="large")
-    for index, signal in enumerate(knowledge.signals):
-        columns[index % 2].checkbox(signal.meaning, key=f"signal_{signal.id}")
+    st.html(section_title("What is true about your system?"))
+    signals = list(SIGNAL_LABELS)
+    for pair in zip(signals[::2], signals[1::2]):
+        for column, name in zip(st.columns(2, gap="large"), pair):
+            column.checkbox(SIGNAL_LABELS[name], key=f"signal_{name}")
 
-
-def show_summary(recommendation: Recommendation) -> None:
-    ranking = recommendation.ranking
-    winner, runner_up = ranking.styles[0], ranking.styles[1]
-    gap = winner.score - runner_up.score
-    # Every card has a second line, so all four have the same height
-    cards = [
-        ("Recommended", winner.name, f"score {winner.score:.2f}", ":material/verified:"),
-        ("Runner-up", runner_up.name, f"score {runner_up.score:.2f}", ":material/compare_arrows:"),
-        (
-            "Result",
-            "Close call" if ranking.close_call else "Clear winner",
-            f"{gap:.2f} points apart",
-            ":material/balance:",
-        ),
-        (
-            "Time to recommend",
-            f"{sum(recommendation.timings.values()):.1f} s",
-            f"{len(recommendation.timings)} model calls",
-            ":material/timer:",
-        ),
-    ]
-    for column, (label, value, note, icon) in zip(st.columns(4), cards):
-        column.metric(
-            label, value, note, delta_color="off", delta_arrow="off", icon=icon, border=True
-        )
-
-
-def show_recommendation(recommendation: Recommendation, knowledge: KnowledgeBase) -> None:
-    winner = recommendation.ranking.styles[0]
-    style = next(s for s in knowledge.styles if s.id == winner.style_id)
-
-    st.subheader(":material/verified: 3. Recommended architecture")
-    st.markdown(f"## :blue[{winner.name}]")
-    st.write(style.summary)
-    st.markdown(
-        "**Chosen for:** "
-        + " ".join(f":blue-badge[{name.capitalize()}]" for name in recommendation.top_attributes)
-    )
-
-    justification = recommendation.justification
-    if justification:
-        reasons, trade_offs, risks = st.tabs(
-            [":material/thumb_up: Reasons", ":material/balance: Trade-offs", ":material/warning: Risks"]
-        )
-        for tab, points in [
-            (reasons, justification.reasons),
-            (trade_offs, justification.trade_offs),
-            (risks, justification.risks),
-        ]:
-            tab.markdown("\n".join(f"- {point}" for point in points))
-    else:
-        st.warning(NOT_AVAILABLE, icon=":material/info:")
-
-
-def show_runners_up(recommendation: Recommendation) -> None:
-    st.subheader(":material/compare_arrows: 4. Why not the others?")
-    for runner_up, explanation in zip(
-        recommendation.ranking.styles[1:3], recommendation.runner_ups
+    with st.container(
+        key="review_actions", horizontal=True, vertical_alignment="center", gap="medium"
     ):
-        with st.container(border=True):
-            st.markdown(f"**{runner_up.name}** &nbsp; :gray[score {runner_up.score:.2f}]")
-            if explanation:
-                st.write(explanation.why_not_chosen)
-            else:
-                st.warning(NOT_AVAILABLE, icon=":material/info:")
+        clicked = st.button("Recommend an architecture", type="primary")
+        st.button("Edit requirements", type="tertiary", on_click=go_to, args=(1,))
+    if clicked:
+        with status_area():
+            run_recommendation(provider, knowledge)
 
 
-def show_design(design: Design | None) -> None:
-    st.subheader(":material/account_tree: 5. Component diagram")
-    if not design:
-        st.warning(NOT_AVAILABLE, icon=":material/info:")
-        return
-    # Same rule as the diagram: one row per component name
-    components = {}
-    for component in design.components:
-        components.setdefault(component.name.strip().lower(), component)
+def close_call_text(ranking: Ranking) -> str:
+    winner, second = ranking.styles[0], ranking.styles[1]
+    if f"{winner.score:.2f}" == f"{second.score:.2f}":
+        text = f"{second.name} got the same score."
+    else:
+        text = f"{second.name} is within {CLOSE_CALL_LIMIT} points."
+    if winner.simplicity > second.simplicity:
+        text += f" {winner.name} comes first because it is simpler."
+    return text
 
-    diagram, table = st.columns([3, 2], gap="large")
-    diagram.graphviz_chart(to_graphviz(design), width="stretch")
-    table.dataframe(
-        [{"Component": c.name, "Responsibility": c.responsibility} for c in components.values()],
-        hide_index=True,
-        width="stretch",
+
+def show_winner(ranking: Ranking, knowledge: KnowledgeBase) -> None:
+    winner = ranking.styles[0]
+    summary = next(style.summary for style in knowledge.styles if style.id == winner.style_id)
+    close_call = ""
+    if ranking.close_call:
+        close_call = (
+            '<p class="close-call"><strong>This was a close call.</strong> '
+            f"{escape(close_call_text(ranking))}</p>"
+        )
+    st.html(
+        '<div class="result"><p class="lead">Archie recommends</p>'
+        f"<h1>{escape(winner.name)}</h1><p>{escape(summary)}</p>{close_call}</div>"
     )
+
+
+def show_points(recommendation: Recommendation) -> None:
+    justification = recommendation.justification
+    if not justification:
+        st.html(section_title("Why it fits") + f'<p class="note">{NOT_AVAILABLE}</p>')
+        return
+    groups = [
+        ("Why it fits", justification.reasons),
+        ("Trade-offs", justification.trade_offs),
+        ("Risks to manage", justification.risks),
+    ]
+    html = ""
+    for title, points in groups:
+        items = "".join(f"<li>{escape(point)}</li>" for point in points)
+        html += f"<div>{section_title(title)}<ul>{items}</ul></div>"
+    st.html(f'<div class="points">{html}</div>')
 
 
 def show_ranking(ranking: Ranking) -> None:
-    st.subheader(":material/leaderboard: 6. How the styles were ranked")
-    winner = ranking.styles[0]
-    if ranking.close_call:
-        runner_up = ranking.styles[1]
-        st.info(
-            f"**Close call:** {winner.name} and {runner_up.name} are within "
-            f"{CLOSE_CALL_LIMIT} points of each other. {winner.name} is listed first "
-            "because it is simpler. Both are good options.",
-            icon=":material/balance:",
+    st.html(section_title("How the styles compare"))
+    best = max(style.score for style in ranking.styles)
+    bars = ""
+    for index, style in enumerate(ranking.styles):
+        # Scores can be negative
+        width = max(style.score, 0) / best * 100 if best > 0 else 0
+        bars += (
+            f'<div class="bar{" first" if index == 0 else ""}">'
+            f'<div class="bar-label"><span>{escape(style.name)}</span><span>{style.score:.2f}</span></div>'
+            f'<div class="bar-track"><div style="width: {width:.0f}%"></div></div></div>'
         )
-
-    rows = [
-        {
-            "Rank": rank,
-            "Style": style.name,
-            "Score": round(style.score, 2),
-            "From ratings": round(style.rating_score, 2),
-            "Signal adjustments": ", ".join(
-                f"{name} {value:+g}" for name, value in style.adjustments.items()
-            ) or "none",
-        }
-        for rank, style in enumerate(ranking.styles, start=1)
-    ]
-    order = [row["Style"] for row in rows]
-    bars = alt.Chart(alt.Data(values=rows)).mark_bar(cornerRadiusEnd=4, height=20).encode(
-        x=alt.X("Score:Q", title="Score"),
-        y=alt.Y("Style:N", sort=order, title=None, axis=alt.Axis(labelLimit=260, labelFontSize=13)),
-        color=alt.condition(alt.datum.Rank == 1, alt.value(BLUE), alt.value(LIGHT_BLUE)),
-        tooltip=["Rank:O", "Style:N", "Score:Q", "From ratings:Q", "Signal adjustments:N"],
-    )
-    labels = bars.mark_text(align="left", dx=6, fontSize=13, fontWeight="bold").encode(
-        text=alt.Text("Score:Q", format=".2f"),
-        color=alt.value(DARK_TEXT),
-    )
-    st.altair_chart((bars + labels).properties(height=340), width="stretch")
-
-    with st.expander("How each score was calculated", icon=":material/calculate:"):
+    st.html(f'<div class="bars">{bars}</div>')
+    with st.expander("How each score was calculated"):
         st.markdown(
-            "**Score = weighted average of the style's ratings + signal adjustments.** "
-            "Each style is rated 1 to 5 for every quality. The ratings are averaged "
-            "using your weights, then each true fact adds or removes points."
+            "**Score = weighted average of the style's ratings + adjustments.** "
+            "Each fact you ticked adds or removes points."
         )
-        st.dataframe(rows, hide_index=True, width="stretch")
+        st.dataframe(
+            [
+                {
+                    "Style": style.name,
+                    "Score": round(style.score, 2),
+                    "From ratings": round(style.rating_score, 2),
+                    "Adjustments": ", ".join(
+                        f"{name} {value:+g}" for name, value in style.adjustments.items()
+                    ) or "none",
+                }
+                for style in ranking.styles
+            ],
+            hide_index=True,
+        )
+
+
+def show_design(design: Design | None) -> None:
+    st.html(section_title("Main components"))
+    if not design:
+        st.html(f'<p class="note">{NOT_AVAILABLE}</p>')
+        return
+    st.graphviz_chart(to_graphviz(design), width="stretch")
+    with st.expander("What each component does"):
+        st.dataframe(
+            [{"Component": c.name, "Responsibility": c.responsibility} for c in unique_components(design)],
+            hide_index=True,
+        )
+
+
+def show_runners_up(recommendation: Recommendation) -> None:
+    html = ""
+    for style, explanation in zip(recommendation.ranking.styles[1:3], recommendation.runner_ups):
+        text = explanation.why_not_chosen if explanation else NOT_AVAILABLE
+        html += f"<div><h3>{escape(style.name)}</h3><p>{escape(text)}</p></div>"
+    st.html(f'{section_title("Why not the others?")}<div class="others">{html}</div>')
 
 
 def show_download(recommendation: Recommendation, model: str) -> None:
@@ -323,93 +403,52 @@ def show_download(recommendation: Recommendation, model: str) -> None:
         file_name=f"archie_report_{datetime.now():%Y%m%d-%H%M}.md",
         mime="text/markdown",
         type="primary",
-        icon=":material/download:",
-        width="stretch",
-        help="A Markdown file with everything shown below, including the diagram.",
+        on_click="ignore",
     )
 
+
+def show_recommendation(model: str, knowledge: KnowledgeBase) -> None:
+    recommendation = st.session_state.recommendation
+    show_winner(recommendation.ranking, knowledge)
+    if recommendation.errors:
+        with st.container():
+            st.warning(
+                "Some parts could not be created. Check that Ollama is running, then click "
+                "**Change priorities** and **Recommend an architecture** to try again."
+            )
+            with st.expander("Details"):
+                st.text("\n".join(recommendation.errors))
+    show_points(recommendation)
+    ranking_column, design_column = st.columns(2, gap="large")
+    with ranking_column:
+        show_ranking(recommendation.ranking)
+    with design_column:
+        show_design(recommendation.design)
+    show_runners_up(recommendation)
+    with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+        show_download(recommendation, model)
+        st.button("Change priorities", type="tertiary", on_click=go_to, args=(2,))
+        st.button("Start again", type="tertiary", on_click=start_again)
+
+
+st.html(STYLE)
 
 try:
     config, provider, knowledge = get_services()
 except (ConfigError, KnowledgeError) as error:
-    st.error(f"**Archie could not start.** {error}", icon=":material/error:")
+    st.error(f"**Archie could not start.** {error}")
     st.stop()
 
-show_hero(config.model)
+keep_inputs()
+show_header()
 
-describe_column, review_column = st.columns(2, gap="medium")
-
-with describe_column.container(border=True):
-    st.subheader(":material/edit_note: 1. Describe your system")
-    st.selectbox(
-        "Start from an example",
-        [NO_EXAMPLE, *EXAMPLES],
-        key="example",
-        on_change=load_example,
-    )
-    st.text_area(
-        "Requirements",
-        key="requirements",
-        height=400,
-        placeholder="For example: who uses the system, how many users, what must never fail, "
-        "who builds it and where the data must be kept.",
-    )
-    if st.button("Analyse", type="primary", icon=":material/search:", width="stretch"):
-        run_analysis(provider)
-
-with review_column.container(border=True):
-    if "analysis" in st.session_state:
-        show_review(knowledge)
-        if st.button("Recommend", type="primary", icon=":material/auto_awesome:", width="stretch"):
-            run_recommendation(provider, knowledge)
-    else:
-        st.subheader(":material/tune: 2. Check and adjust")
-        st.info(
-            "Describe your system on the left, or pick an example, then click **Analyse**.",
-            icon=":material/arrow_back:",
-        )
-        st.markdown(
-            "**What happens next**\n\n"
-            "1. :material/psychology: Archie reads your text and picks the most important "
-            "qualities, such as security or scalability.\n"
-            "2. :material/fact_check: It finds facts about your system, such as a small team "
-            "or data that arrives non-stop.\n"
-            "3. :material/tune: You check these here and correct anything that is wrong.\n"
-            "4. :material/leaderboard: Archie scores 10 architecture styles and explains the "
-            "best one, why the others lost, and draws its components."
-        )
-
-if "recommendation" in st.session_state:
-    recommendation = st.session_state.recommendation
-    st.write("")
-    title, download = st.columns([4, 1], vertical_alignment="center")
-    title.header(":blue[Your recommendation]")
-    with download:
-        show_download(recommendation, config.model)
-
-    if st.session_state.recommended_with != current_inputs():
-        st.info(
-            "You changed the requirements or the values above, so this recommendation "
-            "is out of date. Click **Recommend** to update it.",
-            icon=":material/update:",
-        )
-    if recommendation.errors:
-        st.warning(
-            "Some parts could not be created, so they show **Not available**. "
-            "Check that Ollama is running, then click **Recommend** to try again.",
-            icon=":material/warning:",
-        )
-        with st.expander("Details"):
-            st.markdown("\n".join(f"- {error}" for error in recommendation.errors))
-
-    show_summary(recommendation)
-
-    recommendation_column, runners_up_column = st.columns(2, gap="medium")
-    with recommendation_column.container(border=True):
-        show_recommendation(recommendation, knowledge)
-    with runners_up_column.container(border=True):
-        show_runners_up(recommendation)
-    with st.container(border=True):
-        show_design(recommendation.design)
-    with st.container(border=True):
-        show_ranking(recommendation.ranking)
+with st.container(key="main"):
+    step = st.session_state.step
+    with st.container(key=f"step{step}"):
+        if step == 1:
+            show_requirements(provider)
+        elif step == 2:
+            show_review(provider, knowledge)
+        else:
+            show_recommendation(config.model, knowledge)
+    scroll_to_top(step)

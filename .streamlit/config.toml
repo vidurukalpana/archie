@@ -1,11 +1,11 @@
-# Blue and white theme for the Archie app
 [theme]
 base = "light"
-primaryColor = "#1F4FD8"
+primaryColor = "#1B6B43"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#EEF3FC"
-textColor = "#14213D"
-font = "sans serif"
+secondaryBackgroundColor = "#F4F9F5"
+textColor = "#15251C"
+borderColor = "#B9D3C3"
+font = "Arial, sans-serif"
 
 [client]
 toolbarMode = "minimal"

@@ -1,11 +1,11 @@
-"""Reads config.yaml and picks the LLM provider named in it."""
+"""Loads config.yaml and creates the configured LLM provider."""
 
 from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from archie.llm import LLMProvider, OllamaProvider
+from backend.llm import LLMProvider, OllamaProvider
 
 CONFIG_PATH = Path(__file__).parent.parent / "config.yaml"
 

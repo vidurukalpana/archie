@@ -1,16 +1,16 @@
-"""Builds the Markdown report of a full Archie result."""
+"""Builds the Markdown report."""
 
 from datetime import datetime
 
-from archie.diagram import to_mermaid
-from archie.models import AttributeAnalysis, SignalAnalysis
-from archie.pipeline import Recommendation
+from backend.diagram import to_mermaid, unique_components
+from backend.models import AttributeAnalysis, SignalAnalysis
+from backend.pipeline import Recommendation
 
 NOT_AVAILABLE = "_Not available: the model did not give a valid reply._"
 
 
 def _cell(text: str) -> str:
-    """Make text safe inside a Markdown table cell."""
+    """Escape text for a Markdown table cell."""
     return " ".join(text.split()).replace("|", "\\|")
 
 
@@ -82,7 +82,7 @@ def to_markdown(
     if design:
         lines += ["```mermaid", to_mermaid(design), "```", ""]
         lines += ["| Component | Responsibility |", "|---|---|"]
-        for component in design.components:
+        for component in unique_components(design):
             lines.append(f"| {_cell(component.name)} | {_cell(component.responsibility)} |")
         lines.append("")
     else:
