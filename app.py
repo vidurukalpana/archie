@@ -29,6 +29,8 @@ EXAMPLES = {
     "Online exams": "online_exam.txt",
     "IoT monitoring": "iot_monitoring.txt",
     "Payroll": "payroll.txt",
+    "Video processing": "video_processing.txt",
+    "File sharing": "file_sharing.txt",
 }
 STEPS = ("Requirements", "Review", "Recommendation")
 WEIGHT_WORDS = ("Not needed", "Very low", "Low", "Medium", "High", "Very high")
@@ -49,6 +51,8 @@ SIGNAL_LABELS = {
     "scheduled_batch": "Work runs in scheduled batches",
     "independent_teams": "Several teams release separately",
     "many_legacy_systems": "It connects many existing systems",
+    "processing_steps": "Data passes through several processing steps",
+    "no_central_server": "It must work without a central server",
 }
 NOT_AVAILABLE = "Not available: the model did not give a valid reply."
 INPUT_KEYS = (

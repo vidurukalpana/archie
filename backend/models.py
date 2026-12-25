@@ -22,6 +22,8 @@ SIGNALS = (
     "small_team",
     "independent_teams",
     "many_legacy_systems",
+    "processing_steps",
+    "no_central_server",
 )
 
 
@@ -73,6 +75,8 @@ class SignalAnalysis(StrictModel):
     small_team: bool
     independent_teams: bool
     many_legacy_systems: bool
+    processing_steps: bool
+    no_central_server: bool
 
 
 MAX_POINTS = 3

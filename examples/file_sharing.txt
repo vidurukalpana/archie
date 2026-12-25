@@ -1,0 +1,9 @@
+Researchers at many universities want to share very large data files with each other. Some files are bigger than 100 GB, and new universities join the group every month.
+
+There must be no central server, because no university wants to pay for one or control it. Each computer should connect directly to the other computers, and every computer can both offer files and download them.
+
+Sharing must keep working when some computers are switched off or lose their connection, so the same file should be available from several places.
+
+The system must cope with many more computers and files over time. Large downloads should be fast, for example by getting parts of a file from different computers.
+
+The files are open research data, so everyone in the group may see them.

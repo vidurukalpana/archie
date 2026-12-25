@@ -1,6 +1,6 @@
 # Archie
 
-Archie recommends a software architecture style from a plain-text description of a system. It ranks five styles, explains the result, and suggests components with a diagram. The language model runs locally through Ollama.
+Archie recommends a software architecture style from a plain-text description of a system. It ranks seven styles, explains the result, and suggests components with a diagram. The language model runs locally through Ollama.
 
 ## Problem
 
@@ -58,7 +58,7 @@ If the top two scores differ by 0.2 or less, the result is marked as a close cal
 
 **Qualities:** performance, scalability, availability, security, modifiability, testability, interoperability, simplicity.
 
-**Styles:** layered, microservices, service-oriented (SOA), event-driven, batch-sequential.
+**Styles:** layered, microservices, service-oriented (SOA), event-driven, batch-sequential, pipe-and-filter, peer-to-peer.
 
 ## Tech stack
 

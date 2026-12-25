@@ -17,12 +17,17 @@ ATTRIBUTE_MEANINGS = {
 }
 
 SIGNAL_MEANINGS = {
-    "request_response": "users click or send requests and wait on screen for the answer",
-    "event_stream": "data arrives non-stop, such as sensor readings every few seconds",
+    "request_response": "users work with the system on screen and wait for an answer after each click",
+    "event_stream": "sensors or devices send small readings or events non-stop, every few seconds",
     "scheduled_batch": "work runs at fixed times, such as nightly or monthly, while nobody waits",
     "small_team": "the text says the development or IT team is small",
-    "independent_teams": "the text says several separate teams build and release their own parts",
+    "independent_teams": "the text says several separate development teams build and release their own parts",
     "many_legacy_systems": "the text says it must connect to many existing systems",
+    "processing_steps": (
+        "the main work is to change files or data in a fixed chain, "
+        "where the output of one step is the input of the next step"
+    ),
+    "no_central_server": "the text says there is no central server and computers connect directly to each other",
 }
 
 # Example used in the attribute and signal prompts
@@ -41,6 +46,8 @@ EXAMPLE_SIGNALS = {
     "small_team": True,
     "independent_teams": False,
     "many_legacy_systems": False,
+    "processing_steps": False,
+    "no_central_server": False,
 }
 
 
