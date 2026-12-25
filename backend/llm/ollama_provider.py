@@ -4,7 +4,7 @@ import httpx
 import ollama
 from pydantic import ValidationError
 
-from archie.llm.base import (
+from backend.llm.base import (
     LLMError,
     LLMProvider,
     ModelNotInstalledError,
@@ -49,7 +49,7 @@ class OllamaProvider(LLMProvider):
         except ValidationError as error:
             first_error = error
 
-        # Retry once, showing the model its reply and the validation errors
+        # Retry once with the validation errors
         self.last_retry_count = 1
         messages.append({"role": "assistant", "content": reply_text})
         messages.append(
@@ -74,12 +74,11 @@ class OllamaProvider(LLMProvider):
             response = self.client.chat(
                 model=self.model,
                 messages=messages,
-                # JSON schema forces the reply into the shape of reply_model
+                # Restricts the reply to the JSON schema
                 format=reply_model.model_json_schema(),
                 options={
                     "temperature": self.temperature,
                     "num_ctx": self.num_ctx,
-                    # A cut-off reply is invalid JSON, so it is retried like any invalid reply
                     "num_predict": self.num_predict,
                 },
                 keep_alive=self.keep_alive,
@@ -106,7 +105,7 @@ class OllamaProvider(LLMProvider):
 
 
 def describe_errors(error: ValidationError) -> str:
-    """Pydantic errors as one line, e.g. 'security: Input should be less than or equal to 5'."""
+    """Format validation errors as one line."""
     parts = []
     for item in error.errors():
         place = ".".join(str(part) for part in item["loc"]) or "reply"

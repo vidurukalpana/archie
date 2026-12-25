@@ -1,8 +1,8 @@
-from archie.export import to_markdown
-from archie.knowledge import load_knowledge
-from archie.llm import LLMError
-from archie.models import SIGNALS, SignalAnalysis, TopAttributes
-from archie.pipeline import recommend
+from backend.export import to_markdown
+from backend.knowledge import load_knowledge
+from backend.llm import LLMError
+from backend.models import SIGNALS, SignalAnalysis, TopAttributes
+from backend.pipeline import recommend
 from tests.fake_provider import FakeProvider, recommend_replies
 
 REQUIREMENTS = "Students sit online exams."

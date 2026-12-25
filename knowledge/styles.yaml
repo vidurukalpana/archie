@@ -1,5 +1,5 @@
-# Architectural styles. Ratings: 1 = weak, 5 = strong (guide section 5.1).
-# Ratings are starting judgements for review, not published data.
+# Architectural styles. Ratings: 1 = weak, 5 = strong.
+# Ratings are estimates, not published data.
 
 styles:
   - id: layered

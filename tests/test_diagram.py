@@ -1,5 +1,5 @@
-from archie.diagram import to_graphviz, to_mermaid
-from archie.models import Design
+from backend.diagram import to_graphviz, to_mermaid, unique_components
+from backend.models import Design
 
 
 def design(components: list[str], connections: list[tuple[str, str]]) -> Design:
@@ -19,6 +19,11 @@ def test_invalid_connections_are_dropped():
     d = design(["Web UI", "Database"], [("Web UI", "Cache"), ("Database", "Database")])
     assert "->" not in to_graphviz(d)
     assert "-->" not in to_mermaid(d)
+
+
+def test_repeated_component_names_are_kept_once():
+    d = design(["Web UI", "web  ui ", "Database"], [])
+    assert [c.name for c in unique_components(d)] == ["Web UI", "Database"]
 
 
 def test_duplicate_connections_are_drawn_once():

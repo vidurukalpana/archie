@@ -1,4 +1,4 @@
-# Local planning notes (kept out of the repo)
+# Local notes
 /dev
 CLAUDE.md
 
@@ -13,9 +13,8 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Exported results (keep the folder only)
-outputs/*
-!outputs/.gitkeep
+# Exported results
+/outputs/
 
-# Test evidence (kept on this computer only)
+# Test evidence
 /docs/evidence/

@@ -1,4 +1,4 @@
-"""Turns a requirements file into a Markdown report in outputs/.
+"""Generates a Markdown report in outputs/ from a requirements file.
 
 Run: python -m scripts.generate_report examples/online_exam.txt
 """
@@ -8,11 +8,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from archie.config import ConfigError, get_provider, load_config
-from archie.export import to_markdown
-from archie.knowledge import KnowledgeError, load_knowledge
-from archie.llm import LLMError
-from archie.pipeline import analyse, recommend
+from backend.config import ConfigError, get_provider, load_config
+from backend.export import to_markdown
+from backend.knowledge import KnowledgeError, load_knowledge
+from backend.llm import LLMError
+from backend.pipeline import analyse, recommend
 
 OUTPUT_DIR = Path("outputs")
 
@@ -42,6 +42,7 @@ def main() -> int:
     report = to_markdown(
         requirements, analysis.weights, analysis.signals, result, config.model, analysis.seconds
     )
+    OUTPUT_DIR.mkdir(exist_ok=True)
     path = OUTPUT_DIR / f"{args.requirements_file.stem}_{datetime.now():%Y%m%d-%H%M%S}.md"
     path.write_text(report, encoding="utf-8")
 

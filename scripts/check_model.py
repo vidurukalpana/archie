@@ -1,4 +1,4 @@
-"""Checks the Analyse prompts against guide section 5.5.
+"""Checks the Analyse prompts on the three example files.
 
 Run: python -m scripts.check_model [--model llama3.2:3b] [--label v2]
 """
@@ -9,15 +9,15 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from archie.config import ConfigError, get_provider, load_config
-from archie.llm import LLMError, LLMProvider
-from archie.models import SignalAnalysis, TopAttributes
-from archie.prompts import attribute_prompts, signal_prompts
+from backend.config import ConfigError, get_provider, load_config
+from backend.llm import LLMError, LLMProvider
+from backend.models import SignalAnalysis, TopAttributes
+from backend.prompts import attribute_prompts, signal_prompts
 
 RUNS_PER_CASE = 5
 VALID_LIMIT = 14
 CORRECT_LIMIT = 12
-# A top weight shared by more attributes than this does not count as finding one
+# Maximum number of attributes that may share the top weight
 MAX_SHARED_TOP = 3
 
 CASES = {
@@ -119,6 +119,7 @@ def main() -> int:
     print(f"Main signal and a top attribute: {correct}/{len(results)} (limit {CORRECT_LIMIT})")
 
     name = config.model.replace(":", "_") + (f"_{args.label}" if args.label else "")
+    EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     path = EVIDENCE_DIR / f"model_check_{name}.md"
     path.write_text(to_markdown(config.model, results, valid, correct), encoding="utf-8")
     print(f"Saved: {path}")

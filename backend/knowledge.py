@@ -1,4 +1,4 @@
-"""Loads the YAML knowledge base and rejects missing or invalid data."""
+"""Loads and validates the YAML knowledge base."""
 
 from pathlib import Path
 from typing import Annotated
@@ -6,7 +6,7 @@ from typing import Annotated
 import yaml
 from pydantic import BaseModel, Field, ValidationError
 
-from archie.models import ATTRIBUTES, SIGNALS, StrictModel
+from backend.models import ATTRIBUTES, SIGNALS, StrictModel
 
 KNOWLEDGE_DIR = Path(__file__).parent.parent / "knowledge"
 
@@ -94,7 +94,7 @@ def load_knowledge(directory: Path = KNOWLEDGE_DIR) -> KnowledgeBase:
 
 
 def _load_entries(path: Path, key: str, model: type[StrictModel]) -> list:
-    """Validate each entry of one YAML list, naming the file and entry in errors."""
+    """Validate each entry of a YAML list."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:

@@ -1,17 +1,13 @@
-"""Runs Archie's steps in order.
-
-analyse() and recommend() are separate so the user can review and edit the
-weights and signals between them.
-"""
+"""Runs the analysis and recommendation steps."""
 
 import time
 from typing import Callable, TypeVar
 
 from pydantic import BaseModel
 
-from archie.knowledge import KnowledgeBase
-from archie.llm import LLMError, LLMProvider
-from archie.models import (
+from backend.knowledge import KnowledgeBase
+from backend.llm import LLMError, LLMProvider
+from backend.models import (
     ATTRIBUTES,
     AttributeAnalysis,
     Design,
@@ -20,14 +16,14 @@ from archie.models import (
     SignalAnalysis,
     TopAttributes,
 )
-from archie.prompts import (
+from backend.prompts import (
     attribute_prompts,
     design_prompts,
     runner_up_prompts,
     signal_prompts,
     winner_prompts,
 )
-from archie.scoring import Ranking, rank_styles, reasons_behind, reasons_for
+from backend.scoring import Ranking, rank_styles, reasons_behind, reasons_for
 
 T = TypeVar("T")
 
@@ -41,7 +37,7 @@ class Analysis(BaseModel):
 class Recommendation(BaseModel):
     ranking: Ranking
     top_attributes: list[str]
-    # None means the step failed; the reason is in errors
+    # None if the step failed; see errors
     justification: Justification | None
     runner_ups: list[RunnerUpExplanation | None]  # same order as ranking.styles[1:3]
     design: Design | None
@@ -83,19 +79,17 @@ def recommend(
     errors: list[str] = []
     timings: dict[str, float] = {}
 
-    ranking = rank_styles(weights.model_dump(), signals.model_dump(), knowledge)
+    weight_values = weights.model_dump()
+    ranking = rank_styles(weight_values, signals.model_dump(), knowledge)
     styles = {style.id: style for style in knowledge.styles}
     winner = ranking.styles[0]
     winner_style = styles[winner.style_id]
-    top = top_attributes(weights)
 
     justification = _run_step(
         "justification",
         lambda: provider.generate(
             *winner_prompts(
-                requirements,
-                reasons_for(winner, weights.model_dump(), knowledge),
-                winner_style,
+                requirements, reasons_for(winner, weight_values, knowledge), winner_style
             ),
             Justification,
         ),
@@ -111,16 +105,13 @@ def recommend(
                 *runner_up_prompts(
                     winner_style,
                     styles[runner_up.style_id],
-                    reasons_behind(winner, runner_up, weights.model_dump(), knowledge),
+                    reasons_behind(winner, runner_up, weight_values, knowledge),
                 ),
                 RunnerUpExplanation,
             ),
             errors,
             timings,
         )
-        if explanation:
-            # The model sometimes names the style wrongly; the ranking is the truth
-            explanation = explanation.model_copy(update={"style": runner_up.style_id})
         runner_ups.append(explanation)
 
     design = _run_step(
@@ -132,7 +123,7 @@ def recommend(
 
     return Recommendation(
         ranking=ranking,
-        top_attributes=top,
+        top_attributes=top_attributes(weights),
         justification=justification,
         runner_ups=runner_ups,
         design=design,
@@ -144,7 +135,7 @@ def recommend(
 def _run_step(
     name: str, call: Callable[[], T], errors: list[str], timings: dict[str, float]
 ) -> T | None:
-    """Run one LLM step; on failure, record the error and return None."""
+    """Run one LLM step. Return None and record the error on failure."""
     start = time.perf_counter()
     try:
         return call()

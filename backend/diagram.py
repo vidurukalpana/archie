@@ -1,23 +1,27 @@
-"""Turns a Design into diagram text: Graphviz for the app, Mermaid for the export.
+"""Converts a Design to Graphviz (app) and Mermaid (report)."""
 
-Both are built from the same cleaned data, so they always show the same diagram.
-"""
-
-from archie.models import Design
+from backend.models import Component, Design
 
 
 def _key(name: str) -> str:
-    """Matches names that differ only in case or spaces, e.g. 'Exam server '."""
+    """Normalise case and whitespace."""
     return " ".join(name.lower().split())
+
+
+def unique_components(design: Design) -> list[Component]:
+    """Return the components without duplicate names."""
+    unique = {}
+    for component in design.components:
+        unique.setdefault(_key(component.name), component)
+    return list(unique.values())
 
 
 def _clean(design: Design) -> tuple[dict[str, tuple[str, str]], list[tuple[str, str, str]]]:
     """Return {name key: (node id, label)} and drawable (source id, target id, label)."""
-    nodes = {}
-    for component in design.components:
-        key = _key(component.name)
-        if key not in nodes:
-            nodes[key] = (f"c{len(nodes) + 1}", component.name.strip())
+    nodes = {
+        _key(component.name): (f"c{number}", component.name.strip())
+        for number, component in enumerate(unique_components(design), start=1)
+    }
 
     edges = []
     seen = set()

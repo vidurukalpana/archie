@@ -1,12 +1,12 @@
-"""Ranks architectural styles with the formula in guide section 5.3:
+"""Ranks architectural styles:
 
 score = sum(weight x rating) / sum(weights) + sum(signal adjustments)
 """
 
 from pydantic import BaseModel
 
-from archie.knowledge import KnowledgeBase
-from archie.models import ATTRIBUTES, MAX_POINTS
+from backend.knowledge import KnowledgeBase
+from backend.models import ATTRIBUTES, MAX_POINTS
 
 CLOSE_CALL_LIMIT = 0.2
 MAX_REASONS = 2
@@ -34,7 +34,7 @@ class Ranking(BaseModel):
 def rank_styles(
     weights: dict[str, int], signals: dict[str, bool], knowledge: KnowledgeBase
 ) -> Ranking:
-    """Score every style and return them from best to worst."""
+    """Score all styles, best first."""
     total_weight = sum(weights.get(name, 0) for name in ATTRIBUTES)
     if total_weight == 0:
         raise ScoringError("All weights are 0. Set at least one attribute weight above 0.")
@@ -61,16 +61,20 @@ def rank_styles(
             )
         )
 
-    # Equal scores: simpler style first, then the order in styles.yaml
+    # Ties: simpler style first
     results.sort(key=lambda result: (-result.score, -result.simplicity))
     return apply_close_call(results)
+
+
+def is_close(a: StyleScore, b: StyleScore) -> bool:
+    # Rounding avoids floating-point errors
+    return round(abs(a.score - b.score), 9) <= CLOSE_CALL_LIMIT
 
 
 def apply_close_call(styles: list[StyleScore]) -> Ranking:
     """Mark a close call and put the simpler of the top two first."""
     first, second = styles[0], styles[1]
-    # Rounding avoids float errors such as 5.2 - 5.0 = 0.20000000000000018
-    close_call = round(first.score - second.score, 9) <= CLOSE_CALL_LIMIT
+    close_call = is_close(first, second)
     if close_call and second.simplicity > first.simplicity:
         styles[0], styles[1] = second, first
     return Ranking(styles=styles, close_call=close_call)
@@ -79,7 +83,7 @@ def apply_close_call(styles: list[StyleScore]) -> Ranking:
 def reasons_behind(
     winner: StyleScore, runner_up: StyleScore, weights: dict[str, int], knowledge: KnowledgeBase
 ) -> list[str]:
-    """The facts that put the winner ahead of the runner-up, biggest effect first."""
+    """Return the main reasons the winner outranks the runner-up."""
     ratings = {style.id: style.ratings.model_dump() for style in knowledge.styles}
     winner_ratings, runner_up_ratings = ratings[winner.style_id], ratings[runner_up.style_id]
     total_weight = sum(weights.values())
@@ -97,7 +101,7 @@ def reasons_behind(
     effects.sort(key=lambda item: -item[0])
     reasons = [text for effect, text in effects if effect > 0][:MAX_REASONS]
 
-    if round(abs(winner.score - runner_up.score), 9) <= CLOSE_CALL_LIMIT:
+    if is_close(winner, runner_up):
         close = "The two styles scored almost the same, so both are good options."
         if winner.simplicity > runner_up.simplicity:
             close += f" {winner.name} comes first because it is simpler."
@@ -107,7 +111,7 @@ def reasons_behind(
 
 
 def reasons_for(winner: StyleScore, weights: dict[str, int], knowledge: KnowledgeBase) -> list[str]:
-    """The facts that raised the winner's score: matching signals, then its strongest qualities."""
+    """Return the signals and ratings that raised the winner's score."""
     ratings = next(s for s in knowledge.styles if s.id == winner.style_id).ratings.model_dump()
     signals = sorted(
         (signal for signal in knowledge.signals if winner.adjustments.get(signal.id, 0) > 0),

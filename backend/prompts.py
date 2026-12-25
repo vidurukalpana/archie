@@ -1,9 +1,9 @@
-"""Prompts sent to the LLM. Each function returns (system_prompt, user_prompt)."""
+"""LLM prompts. Each function returns (system_prompt, user_prompt)."""
 
 import json
 
-from archie.knowledge import Style
-from archie.models import ATTRIBUTES, SIGNALS
+from backend.knowledge import Style
+from backend.models import ATTRIBUTES, SIGNALS
 
 ATTRIBUTE_MEANINGS = {
     "performance": "responds fast and handles work quickly",
@@ -27,7 +27,7 @@ SIGNAL_MEANINGS = {
     "central_control": "the text says one organisation must own or control the data",
 }
 
-# Shared example; deliberately not one of the test cases
+# Example used in the attribute and signal prompts
 EXAMPLE_REQUIREMENTS = (
     "A town library wants a website where members search for books and reserve "
     "them. Pages should open quickly. Member details must be kept private. "
@@ -128,7 +128,7 @@ Facts that decided the choice:
 
 
 def runner_up_prompts(winner: Style, runner_up: Style, reasons: list[str]) -> tuple[str, str]:
-    """The requirements are left out on purpose: with them, the model invents other reasons."""
+    """Requirements are excluded to prevent unsupported reasons."""
     system = f"""You explain in simple words why one software architecture style was ranked below another.
 The reasons have already been worked out. Use only the reasons given.
 Do not add other reasons, facts or numbers.

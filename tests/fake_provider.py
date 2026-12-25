@@ -1,9 +1,9 @@
-"""Provider that returns prepared replies, so tests never need Ollama."""
+"""LLM provider with fixed replies for tests."""
 
 from pydantic import BaseModel
 
-from archie.llm import LLMProvider
-from archie.models import Design, Justification, RunnerUpExplanation
+from backend.llm import LLMProvider
+from backend.models import Design, Justification, RunnerUpExplanation
 
 
 class FakeProvider(LLMProvider):
@@ -18,11 +18,11 @@ class FakeProvider(LLMProvider):
 
 
 def recommend_replies() -> list[BaseModel]:
-    """Valid replies for one recommend() call, in the order it asks for them."""
+    """Valid replies for one recommend() call, in call order."""
     return [
         Justification(reasons=["Fits a small team"], trade_offs=["One unit"], risks=["Load peaks"]),
-        RunnerUpExplanation(style="wrong_id", why_not_chosen="Less simple."),
-        RunnerUpExplanation(style="wrong_id", why_not_chosen="Data must stay on site."),
+        RunnerUpExplanation(style="style_id", why_not_chosen="Less simple."),
+        RunnerUpExplanation(style="style_id", why_not_chosen="Data must stay on site."),
         Design(
             components=[
                 {"name": "Exam pages", "responsibility": "Show exams"},

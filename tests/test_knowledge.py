@@ -2,11 +2,11 @@ import shutil
 
 import pytest
 
-from archie.knowledge import KNOWLEDGE_DIR, KnowledgeError, load_knowledge
+from backend.knowledge import KNOWLEDGE_DIR, KnowledgeError, load_knowledge
 
 
 def broken_copy(tmp_path, filename, old, new):
-    """Copy of the real knowledge files with one change in one file."""
+    """Copy the knowledge files and change one value."""
     directory = tmp_path / "knowledge"
     shutil.copytree(KNOWLEDGE_DIR, directory)
     path = directory / filename

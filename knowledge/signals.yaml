@@ -1,4 +1,4 @@
-# Signals: yes/no facts about the system (guide section 5.2).
+# Signals: yes/no facts about the system.
 # Each adjustment is added to the style's score when the signal is true.
 
 signals:
